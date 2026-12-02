@@ -1,0 +1,36 @@
+{
+  "executed_at": "2026-12-02T09:05:28+07:00",
+  "verified_counts": {
+    "lint_errors": 0,
+    "next_build_routes": "48/48",
+    "jest_unit_suites": "14/14",
+    "jest_unit_tests": "54/54",
+    "jest_unit_duration_s": 31.25,
+    "supertest_e2e_suites": "2/2",
+    "supertest_e2e_tests": "12/12",
+    "supertest_e2e_duration_s": 21.31,
+    "playwright_e2e_specs": "3/3",
+    "playwright_ui_routes_verified": 28,
+    "playwright_e2e_duration_s": 16.4
+  },
+  "jest_unit_summary": "Thực thi bộ kiểm thử đơn vị Jest (`npm test` tại `apps/api`, cập nhật lúc `2026-12-02 09:03 +07:00`, thời gian `31.25s`): đạt 100% PASSED với 14/14 bộ kiểm thử (Test Suites) và 54/54 kịch bản kiểm thử đơn vị (Unit Tests) trên toàn bộ Core Engine (Auth/JWT/2FA, Redis Session, Dynamic RBAC, DepartmentGuard & ResourceACL, Polymorphic Approval Engine, MinIO Storage, Gitea Bridge, Audit Diff Interceptor) cùng đầy đủ 4 Module nghiệp vụ 6 Khối (`ExecModule`, `EngQaModule`, `SecInfraModule`, `PeopleModule`).",
+  "supertest_e2e_summary": "Thực thi bộ kiểm thử tích hợp Backend Supertest E2E (`npm run test:e2e` tại `apps/api`, cập nhật lúc `2026-12-02 09:04 +07:00`, thời gian `21.31s`): đạt 100% PASSED với 2/2 bộ kiểm thử và 12/12 kịch bản E2E giao tiếp trực tiếp với cụm dịch vụ thật PostgreSQL 16 (`:5432`), Redis 7 (`:6379`), MinIO S3 (`:9000`) và Gitea (`:3002`), không sử dụng bất kỳ Mock hay dữ liệu giả lập nào.",
+  "playwright_summary": "Thực thi bộ kiểm thử tự động trình duyệt Chromium thật (`npx playwright test apps/web/e2e/enterprise-28-routes-and-idor.spec.ts`, cập nhật lúc `2026-12-02 09:05 +07:00`, thời gian `16.4s`) đối với máy chủ Production Web Next.js (`http://localhost:3000`, 48/48 tuyến) và máy chủ Production API NestJS (`http://localhost:4000`): đạt 100% PASSED (3/3 đại kịch bản kiểm chứng), ghi nhận 0 lỗi HTTP `5xx` và 0 lỗi ngoại lệ `pageerror` trên trình duyệt.",
+  "playwright_cases": [
+    [
+      "Spec 1 — 28 UI Screens, /auth/2fa & 6-Dept Workspace Switcher (8.2s)",
+      "Đăng nhập giao diện thật tại `/auth/login`, kích hoạt bộ chuyển đổi không gian làm việc 6 Khối (Workspace Switcher: `EXEC-GRC`, `ENG-PROD`, `CYBER-SEC`, `INFRA-SRE`, `QA-REL`, `PEOPLE-OPS`) và duyệt tuần tự toàn bộ 28 màn hình chức năng (cùng `/auth/2fa`), xác nhận mã HTTP `200 OK`, tiêu đề và bảng dữ liệu hiển thị đầy đủ, `0` phản hồi `5xx` và `0` lỗi `pageerror`.",
+      "PASSED"
+    ],
+    [
+      "Spec 2 — Cross-Department 403 IDOR & Resource-ACL Matrix (1.0s)",
+      "Đăng nhập thực tế bằng `hr@secops.local` (`PEOPLE-OPS`), `developer@secops.local` (`ENG-PROD`), `pentester@secops.local` (`CYBER-SEC`); xác minh truy cập hợp lệ cùng Khối trả về `200 OK`, trong khi mọi truy vấn vượt rào sang Khối khác (`/api/sec/overview`, `/api/infra/systems`, `/api/qa/releases`, `/api/exec/cockpit`, `/api/people/requisitions`, `/api/infra/deployments`) và dự án Pentest không được gán `ResourceAcl` đều bị chặn cứng `403 Forbidden`.",
+      "PASSED"
+    ],
+    [
+      "Spec 3 — Live End-to-End Cross-Department Workflows (5.8s)",
+      "Thực thi 4 luồng nghiệp vụ liên phòng ban trên hạ tầng thật: (1) Đọc cây mã nguồn & Pull Request Unified Diff trực tiếp từ Gitea (`eng-prod/core-payment-gateway`); (2) Chặn đồng bộ Production khi chưa duyệt (`403`) -> QA Lead ký `QA Sign-off` -> Phê duyệt đa bước `DEPLOYMENT` (`INFRA_LEAD` -> `ADMIN`) -> Đồng bộ GitOps thành công (`SUCCEEDED` / `SYNCED`) + `1-Click Rollback` (`ROLLED_BACK`); (3) Xuất báo cáo An ninh sang kho tài liệu `/security-assessments` trên MinIO S3; (4) Đồng bộ Sổ tay Nhân sự `DOC-POL-2026-001` từ Gitea `people-ops/employee-handbook` + Tạo định biên -> Mở Job ATS -> Chuyển trạng thái Kanban ứng viên -> Duyệt `OFFER` 2 cấp (`HR` -> `ADMIN`) -> Kích hoạt `Atomic Onboarding` trên giao diện `/ws/people/onboarding` tạo `User`, cấp quyền Gitea Org `cyber-sec` (`giteaAccessGranted = true`), lưu trữ CV/NDA vào `/hr-onboarding` và đăng nhập thành công bằng tài khoản nhân viên mới.",
+      "PASSED"
+    ]
+  ]
+}

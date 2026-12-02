@@ -1,0 +1,29 @@
+@startuml
+skinparam dpi 220
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam roundcorner 4
+skinparam defaultFontName "DejaVu Sans"
+skinparam defaultFontSize 12
+skinparam linetype ortho
+skinparam packageStyle rectangle
+skinparam classAttributeIconSize 0
+skinparam sequenceMessageAlign center
+skinparam responseMessageBelowArrow true
+skinparam maxMessageSize 180
+
+state "PENDING" as PENDING : Đang chờ phê duyệt tại currentStep / totalSteps
+state "APPROVED" as APPROVED : Đã hoàn tất toàn bộ các bước phê duyệt
+state "REJECTED" as REJECTED : Bị cấp thẩm quyền từ chối tại bước hiện tại
+state "CANCELLED" as CANCELLED : Người gửi chủ động thu hồi yêu cầu phê duyệt
+
+[*] --> PENDING : createRequest() [activeWorkflowFound] / appendSubmitLog(step=1)
+PENDING --> PENDING : decideApprove() [currentStep < totalSteps && roleAuthorized] / incrementCurrentStep()
+PENDING --> APPROVED : decideApprove() [currentStep == totalSteps && roleAuthorized] / emitEntityApprovedEvent()
+PENDING --> REJECTED : decideReject() [roleAuthorized && commentNotEmpty] / emitEntityRejectedEvent()
+PENDING --> CANCELLED : cancelRequest() [actorId == requesterId || isAdmin] / appendCancelLog()
+
+APPROVED --> [*] : completeWorkflow() [decidedAtSet] / writeImmutableAuditLog()
+REJECTED --> [*] : closeRejectedRequest() [decidedAtSet] / notifyRequester()
+CANCELLED --> [*] : closeCancelledRequest() [cancelledByRequester] / writeImmutableAuditLog()
+@enduml

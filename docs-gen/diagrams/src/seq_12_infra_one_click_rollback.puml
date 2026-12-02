@@ -1,0 +1,57 @@
+@startuml
+skinparam dpi 220
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam roundcorner 4
+skinparam defaultFontName "DejaVu Sans"
+skinparam defaultFontSize 12
+skinparam packageStyle rectangle
+skinparam classAttributeIconSize 0
+skinparam sequenceMessageAlign center
+skinparam responseMessageBelowArrow true
+skinparam maxMessageSize 140
+skinparam BoxPadding 10
+<style>
+participant {
+  Padding 20
+}
+</style>
+
+autonumber "<b>[00]"
+
+actor "Kỹ sư INFRA-SRE" as Sre
+boundary "Next.js Web UI" as UI
+control "InfraController" as Ctrl
+control "SecInfraService" as Svc
+entity "PrismaService (ORM)" as ORM
+database "PostgreSQL (:5432)" as DB
+
+Sre -> UI : Kích hoạt 1-Click Rollback bản triển khai
+activate UI
+
+UI -> Ctrl : POST /api/infra/deployments/:id/rollback
+activate Ctrl
+Ctrl -> Svc : rollbackDeployment(deploymentId, dto, user)
+activate Svc
+Svc -> ORM : systemDeployment.findFirst(id, system)
+activate ORM
+ORM --> Svc : TargetDeployment (previousCommitSha)
+deactivate ORM
+
+alt Không tồn tại previousCommitSha hợp lệ
+  Svc --> Ctrl : Throw BadRequestException
+  Ctrl --> UI : HTTP 400 Bad Request
+else Xác định được previousCommitSha ổn định
+  Svc -> DB : $transaction: INSERT RB Deploy & UPDATE System
+  activate DB
+  DB --> Svc : DEPLOY-RB(SUCCEEDED) + System(SYNCED)
+  deactivate DB
+  Svc --> Ctrl : {rollbackDeployment, system}
+  Ctrl --> UI : HTTP 201 Created (Reverted to previousSha)
+end
+deactivate Svc
+deactivate Ctrl
+
+UI --> Sre : Hiển thị hệ thống SYNCED tại SHA ổn định cũ
+deactivate UI
+@enduml

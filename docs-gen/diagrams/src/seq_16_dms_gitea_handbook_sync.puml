@@ -1,0 +1,59 @@
+@startuml
+skinparam dpi 220
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam roundcorner 4
+skinparam defaultFontName "DejaVu Sans"
+skinparam defaultFontSize 12
+skinparam packageStyle rectangle
+skinparam classAttributeIconSize 0
+skinparam sequenceMessageAlign center
+skinparam responseMessageBelowArrow true
+skinparam maxMessageSize 140
+skinparam BoxPadding 10
+<style>
+participant {
+  Padding 20
+}
+</style>
+
+autonumber "<b>[00]"
+
+actor "Chuyên viên PEOPLE-OPS" as Hr
+boundary "Next.js Web UI" as UI
+control "PeopleController" as Ctrl
+control "PeopleSvc & GiteaBridge" as Svc
+entity "Prisma / PostgreSQL" as DB
+database "Gitea (:3002) & MinIO (:9000)" as Infra
+
+Hr -> UI : Nhấn Sync Employee Handbook từ Gitea
+activate UI
+
+UI -> Ctrl : POST /api/people/dms/sync-handbook (branch)
+activate Ctrl
+Ctrl -> Svc : syncEmployeeHandbookFromGitea(dto, actor)
+activate Svc
+
+Svc -> Infra : GET Gitea commits, README.md & chapter 01.md
+activate Infra
+Infra --> Svc : Markdown Content + HEAD commitSha
+deactivate Infra
+
+Svc -> Infra : MinIO putObject(Employee_Handbook_v*.md)
+activate Infra
+Infra --> Svc : StoredFile + FileVersion (SHA-256)
+deactivate Infra
+
+Svc -> DB : upsert DOC-POL-2026-001, Version & ResourceAcl
+activate DB
+DB --> Svc : DmsDocument (/corporate-policies, gitCommitSha)
+deactivate DB
+
+Svc --> Ctrl : {synced: true, document, syncedFrom}
+deactivate Svc
+Ctrl --> UI : HTTP 201 Created (DOC-POL-2026-001 Synced)
+deactivate Ctrl
+
+UI --> Hr : Hiển thị Sổ tay Nhân sự & mã Commit Gitea
+deactivate UI
+@enduml

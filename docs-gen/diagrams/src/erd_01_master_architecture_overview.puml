@@ -1,0 +1,381 @@
+@startuml
+skinparam dpi 220
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam roundcorner 4
+skinparam defaultFontName "DejaVu Sans"
+skinparam defaultFontSize 12
+skinparam linetype ortho
+skinparam packageStyle rectangle
+skinparam classAttributeIconSize 0
+skinparam sequenceMessageAlign center
+skinparam responseMessageBelowArrow true
+skinparam maxMessageSize 180
+set namespaceSeparator none
+hide circle
+skinparam nodesep 38
+skinparam ranksep 56
+skinparam padding 3
+skinparam packageTitleAlignment left
+left to right direction
+
+skinparam entity {
+  BackgroundColor #FFFFFF
+  HeaderBackgroundColor #F1F5F9
+  BorderColor #0F172A
+  FontColor #0F172A
+  ArrowColor #1E293B
+}
+skinparam package {
+  BorderColor #334155
+  BackgroundColor #F8FAFC
+  FontColor #0F172A
+}
+
+package "1. Định danh IAM, Phòng ban & RBAC/ACL (12 bảng)" as PkgIamRbac {
+  entity "departments" as Department {
+    * id : uuid <<PK>>
+    --
+    * code : varchar / text <<UK>>
+  }
+  entity "department_members" as DepartmentMember {
+    * id : uuid <<PK>>
+    --
+    * department_id : uuid <<FK>>
+    * user_id : uuid <<FK>>
+  }
+  entity "users" as User {
+    * id : uuid <<PK>>
+    --
+      primary_department_id : uuid <<FK>>
+      employee_code : varchar / text <<UK>>
+  }
+  entity "sessions" as Session {
+    * id : uuid <<PK>>
+    --
+    * user_id : uuid <<FK>>
+  }
+  entity "personal_access_tokens" as PersonalAccessToken {
+    * id : uuid <<PK>>
+    --
+    * user_id : uuid <<FK>>
+    * token_hash : varchar / text <<UK>>
+  }
+  entity "notifications" as Notification {
+    * id : uuid <<PK>>
+    --
+    * user_id : uuid <<FK>>
+      department_id : uuid <<FK>>
+  }
+  entity "roles" as Role {
+    * id : uuid <<PK>>
+    --
+    * name : varchar / text <<UK>>
+  }
+  entity "permissions" as Permission {
+    * id : uuid <<PK>>
+    --
+    * code : varchar / text <<UK>>
+  }
+  entity "role_permissions" as RolePermission {
+    * id : uuid <<PK>>
+    --
+    * role_id : uuid <<FK>>
+    * permission_id : uuid <<FK>>
+  }
+  entity "user_roles" as UserRole {
+    * id : uuid <<PK>>
+    --
+    * user_id : uuid <<FK>>
+    * role_id : uuid <<FK>>
+      department_id : uuid <<FK>>
+  }
+  entity "resource_acls" as ResourceAcl {
+    * id : uuid <<PK>>
+    --
+    * user_id : uuid <<FK>>
+      department_id : uuid <<FK>>
+  }
+  entity "audit_logs" as AuditLog {
+    * id : uuid <<PK>>
+    --
+      actor_id : uuid <<FK>>
+      department_id : uuid <<FK>>
+  }
+}
+
+package "2. Động cơ Phê duyệt Đa hình - EXEC-GRC (4 bảng)" as PkgApproval {
+  entity "approval_workflows" as ApprovalWorkflow {
+    * id : uuid <<PK>>
+    --
+      department_id : uuid <<FK>>
+    * code : varchar / text <<UK>>
+  }
+  entity "approval_steps" as ApprovalStep {
+    * id : uuid <<PK>>
+    --
+    * workflow_id : uuid <<FK>>
+  }
+  entity "approval_requests" as ApprovalRequest {
+    * id : uuid <<PK>>
+    --
+    * workflow_id : uuid <<FK>>
+      department_id : uuid <<FK>>
+    * requester_id : uuid <<FK>>
+  }
+  entity "approval_logs" as ApprovalLog {
+    * id : uuid <<PK>>
+    --
+    * request_id : uuid <<FK>>
+    * actor_id : uuid <<FK>>
+  }
+}
+
+package "3. Kho mã GitOps, CI/CD & Hệ thống Đích (7 bảng)" as PkgGitopsInfra {
+  entity "git_repositories" as GitRepository {
+    * id : uuid <<PK>>
+    --
+    * department_id : uuid <<FK>>
+      gitea_repo_id : int4 <<UK>>
+  }
+  entity "git_pull_requests" as GitPullRequest {
+    * id : uuid <<PK>>
+    --
+    * repo_id : uuid <<FK>>
+    * author_id : uuid <<FK>>
+  }
+  entity "git_pr_reviews" as GitPrReview {
+    * id : uuid <<PK>>
+    --
+    * pull_request_id : uuid <<FK>>
+    * reviewer_id : uuid <<FK>>
+  }
+  entity "cicd_pipelines" as CiCdPipeline {
+    * id : uuid <<PK>>
+    --
+    * repo_id : uuid <<FK>>
+      pull_request_id : uuid <<FK>>
+    * department_id : uuid <<FK>>
+  }
+  entity "security_gate_policies" as SecurityGatePolicy {
+    * id : uuid <<PK>>
+    --
+      department_id : uuid <<FK>>
+      rule_repo_id : uuid <<FK>>
+    * code : varchar / text <<UK>>
+  }
+  entity "managed_systems" as ManagedSystem {
+    * id : uuid <<PK>>
+    --
+    * department_id : uuid <<FK>>
+    * governing_repo_id : uuid <<FK>>
+      gitops_repo_id : uuid <<FK>>
+  }
+  entity "system_deployments" as SystemDeployment {
+    * id : uuid <<PK>>
+    --
+    * system_id : uuid <<FK>>
+      pipeline_id : uuid <<FK>>
+      release_train_id : uuid <<FK>>
+  }
+}
+
+package "4. Phát hành & Đảm bảo Chất lượng - QA-REL (4 bảng)" as PkgQaRel {
+  entity "release_trains" as ReleaseTrain {
+    * id : uuid <<PK>>
+    --
+    * department_id : uuid <<FK>>
+      target_system_id : uuid <<FK>>
+      repo_id : uuid <<FK>>
+  }
+  entity "test_suite_runs" as TestSuiteRun {
+    * id : uuid <<PK>>
+    --
+      release_train_id : uuid <<FK>>
+    * repo_id : uuid <<FK>>
+      pipeline_id : uuid <<FK>>
+  }
+  entity "qa_defects" as QaDefect {
+    * id : uuid <<PK>>
+    --
+      release_train_id : uuid <<FK>>
+      test_suite_run_id : uuid <<FK>>
+      repo_id : uuid <<FK>>
+  }
+  entity "qa_sign_offs" as QaSignOff {
+    * id : uuid <<PK>>
+    --
+    * release_train_id : uuid <<FK>>
+      target_system_id : uuid <<FK>>
+    * code : varchar / text <<UK>>
+  }
+}
+
+package "5. Quản lý Lỗ hổng An ninh mạng - CYBER-SEC (5 bảng)" as PkgCyberSec {
+  entity "vuln_projects" as VulnProject {
+    * id : uuid <<PK>>
+    --
+      department_id : uuid <<FK>>
+      repo_id : uuid <<FK>>
+    * lead_id : uuid <<FK>>
+  }
+  entity "vuln_project_members" as VulnProjectMember {
+    * id : uuid <<PK>>
+    --
+    * project_id : uuid <<FK>>
+    * user_id : uuid <<FK>>
+  }
+  entity "vulnerabilities" as Vulnerability {
+    * id : uuid <<PK>>
+    --
+    * project_id : uuid <<FK>>
+      repo_id : uuid <<FK>>
+      pull_request_id : uuid <<FK>>
+  }
+  entity "vulnerability_pocs" as VulnerabilityPoc {
+    * id : uuid <<PK>>
+    --
+    * vulnerability_id : uuid <<FK>>
+    * file_id : uuid <<FK>>
+  }
+  entity "vulnerability_comments" as VulnerabilityComment {
+    * id : uuid <<PK>>
+    --
+    * vulnerability_id : uuid <<FK>>
+    * author_id : uuid <<FK>>
+  }
+}
+
+package "6. Tuyển dụng ATS, MinIO Storage & DMS (11 bảng)" as PkgPeopleDms {
+  entity "job_requisitions" as JobRequisition {
+    * id : uuid <<PK>>
+    --
+    * department_id : uuid <<FK>>
+      target_role_id : uuid <<FK>>
+    * requested_by_id : uuid <<FK>>
+  }
+  entity "ats_jobs" as AtsJob {
+    * id : uuid <<PK>>
+    --
+      requisition_id : uuid <<FK>>
+      department_id : uuid <<FK>>
+    * code : varchar / text <<UK>>
+  }
+  entity "ats_candidates" as AtsCandidate {
+    * id : uuid <<PK>>
+    --
+    * job_id : uuid <<FK>>
+      requisition_id : uuid <<FK>>
+      target_department_id : uuid <<FK>>
+  }
+  entity "ats_interviews" as AtsInterview {
+    * id : uuid <<PK>>
+    --
+    * candidate_id : uuid <<FK>>
+    * interviewer_id : uuid <<FK>>
+  }
+  entity "ats_scorecards" as AtsScorecard {
+    * id : uuid <<PK>>
+    --
+    * interview_id : uuid <<FK>>
+    * candidate_id : uuid <<FK>>
+    * reviewer_id : uuid <<FK>>
+  }
+  entity "ats_offers" as AtsOffer {
+    * id : uuid <<PK>>
+    --
+    * candidate_id : uuid <<FK>>
+    * job_id : uuid <<FK>>
+      target_department_id : uuid <<FK>>
+  }
+  entity "files" as StoredFile {
+    * id : uuid <<PK>>
+    --
+      department_id : uuid <<FK>>
+  }
+  entity "file_versions" as FileVersion {
+    * id : uuid <<PK>>
+    --
+    * file_id : uuid <<FK>>
+    * s3_key : varchar / text <<UK>>
+  }
+  entity "dms_folders" as DmsFolder {
+    * id : uuid <<PK>>
+    --
+      parent_id : uuid <<FK>>
+      department_id : uuid <<FK>>
+      synced_repo_id : uuid <<FK>>
+  }
+  entity "dms_documents" as DmsDocument {
+    * id : uuid <<PK>>
+    --
+      folder_id : uuid <<FK>>
+      department_id : uuid <<FK>>
+      current_file_id : uuid <<FK>>
+  }
+  entity "dms_document_versions" as DmsDocumentVersion {
+    * id : uuid <<PK>>
+    --
+    * document_id : uuid <<FK>>
+    * file_id : uuid <<FK>>
+      file_version_id : uuid <<FK>>
+  }
+}
+
+Department ||--|{ DepartmentMember
+Department |o--o{ User
+User ||--o{ Session
+User ||--o{ PersonalAccessToken
+User ||--o{ Notification
+Role ||--|{ RolePermission
+Permission ||--|{ RolePermission
+Role ||--o{ UserRole
+User ||--o{ UserRole
+User ||--o{ ResourceAcl
+User |o--o{ AuditLog
+ApprovalWorkflow ||--|{ ApprovalStep
+ApprovalWorkflow ||--o{ ApprovalRequest
+ApprovalRequest ||--|{ ApprovalLog
+GitRepository ||--o{ GitPullRequest
+GitPullRequest ||--|{ GitPrReview
+GitRepository ||--o{ CiCdPipeline
+GitRepository |o--o{ SecurityGatePolicy
+GitRepository ||--o{ ManagedSystem
+ManagedSystem ||--o{ SystemDeployment
+CiCdPipeline |o--o{ SystemDeployment
+ReleaseTrain |o--o{ TestSuiteRun
+TestSuiteRun |o--o{ QaDefect
+ReleaseTrain ||--o{ QaSignOff
+VulnProject ||--|{ VulnProjectMember
+VulnProject ||--o{ Vulnerability
+Vulnerability ||--|{ VulnerabilityPoc
+Vulnerability ||--o{ VulnerabilityComment
+JobRequisition |o--o{ AtsJob
+AtsJob ||--o{ AtsCandidate
+AtsCandidate ||--o{ AtsInterview
+AtsInterview ||--|{ AtsScorecard
+AtsCandidate ||--o{ AtsOffer
+StoredFile ||--|{ FileVersion
+DmsFolder |o--o{ DmsDocument
+DmsDocument ||--|{ DmsDocumentVersion
+StoredFile ||--|{ DmsDocumentVersion
+Department |o--o{ ApprovalWorkflow
+Department ||--o{ GitRepository
+ApprovalRequest |o--o{ AtsOffer
+ApprovalRequest |o--o{ DmsDocumentVersion
+ApprovalRequest |o--o{ Vulnerability
+ApprovalRequest |o--o{ SystemDeployment
+GitRepository |o--o{ ReleaseTrain
+GitRepository |o--o{ VulnProject
+QaSignOff |o--o{ SystemDeployment
+StoredFile ||--|{ VulnerabilityPoc
+User |o--o| AtsCandidate
+
+RolePermission -[hidden]-> GitRepository
+UserRole -[hidden]-> ApprovalWorkflow
+GitPrReview -[hidden]-> ReleaseTrain
+GitPrReview -[hidden]-> VulnProject
+ApprovalLog -[hidden]-> JobRequisition
+ApprovalLog -[hidden]-> StoredFile
+ApprovalLog -[hidden]-> DmsFolder
+@enduml

@@ -1,0 +1,53 @@
+@startuml
+skinparam dpi 220
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam roundcorner 4
+skinparam defaultFontName "DejaVu Sans"
+skinparam defaultFontSize 12
+skinparam packageStyle rectangle
+skinparam classAttributeIconSize 0
+skinparam sequenceMessageAlign center
+skinparam responseMessageBelowArrow true
+skinparam maxMessageSize 140
+skinparam BoxPadding 10
+<style>
+participant {
+  Padding 20
+}
+</style>
+
+autonumber "<b>[00]"
+
+actor "Gitea Engine (:3002)" as Gitea
+boundary "GiteaController" as Ctrl
+control "GiteaBridgeService" as Svc
+control "EventEmitter2" as Bus
+entity "PrismaService (ORM)" as ORM
+database "PostgreSQL (:5432)" as DB
+
+Gitea -> Ctrl : POST /api/gitea/webhooks (X-Gitea-Signature)
+activate Ctrl
+Ctrl -> Svc : handleWebhook(push, payload, sig, rawBody)
+activate Svc
+Svc -> Svc : verifyWebhookSignature(HMAC-SHA256)
+
+alt Chữ ký HMAC-SHA256 không hợp lệ
+  Svc --> Ctrl : Throw UnauthorizedException
+  Ctrl --> Gitea : HTTP 401 Unauthorized
+else Chữ ký hợp lệ (Event = push)
+  Svc -> ORM : markOutOfSync & createCiCdPipeline(PUSH)
+  activate ORM
+  ORM -> DB : UPDATE managed_systems; INSERT cicd_pipelines
+  activate DB
+  DB --> ORM : System(OUT_OF_SYNC) + CiCdPipeline(SUCCESS)
+  deactivate DB
+  ORM --> Svc : Pipeline (LINT_BUILD, UNIT_TEST, SEC_SCAN)
+  deactivate ORM
+  Svc ->> Bus : emitAsync(GiteaEvents.WEBHOOK_PUSH)
+  Svc --> Ctrl : {received: true, pipelineCode}
+  Ctrl --> Gitea : HTTP 200 OK
+end
+deactivate Svc
+deactivate Ctrl
+@enduml

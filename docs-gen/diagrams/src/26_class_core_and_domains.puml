@@ -1,0 +1,120 @@
+@startuml
+skinparam dpi 220
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam roundcorner 4
+skinparam defaultFontName "DejaVu Sans"
+skinparam defaultFontSize 12
+skinparam linetype ortho
+skinparam packageStyle rectangle
+skinparam classAttributeIconSize 0
+skinparam sequenceMessageAlign center
+skinparam responseMessageBelowArrow true
+skinparam maxMessageSize 180
+skinparam nodesep 35
+skinparam ranksep 50
+left to right direction
+
+package "Core Security, Workflow & Infrastructure (@Global CoreModule)" as PkgCore {
+  interface CanActivate {
+    + canActivate(ctx: ExecutionContext): Promise<boolean>
+  }
+
+  abstract class BaseAuditedService {
+    # logger: Logger
+    # sanitizeSlug(input: string): string
+  }
+
+  class DepartmentGuard {
+    - reflector: Reflector
+    + canActivate(ctx: ExecutionContext): boolean
+  }
+
+  class ResourceAclGuard {
+    - reflector: Reflector
+    - rbacService: RbacService
+    + canActivate(ctx: ExecutionContext): Promise<boolean>
+  }
+
+  class RbacService {
+    - prisma: PrismaService
+    + hasPermissions(roles: string[], perms: string[], req: string[]): Promise<boolean>
+    + checkResourceAccess(userId: string, type: string, id: string, min: AccessLevel): Promise<boolean>
+  }
+
+  class ApprovalEngineService {
+    - prisma: PrismaService
+    + createRequest(dto: CreateApprovalRequestDto, requesterId: string): Promise<ApprovalRequest>
+    + decideRequest(reqId: string, dto: DecideApprovalDto, actor: AuthenticatedUser): Promise<ApprovalRequest>
+  }
+
+  class StorageService {
+    - minioClient: Client
+    + uploadBuffer(params: UploadBufferParams, userId: string): Promise<UploadResult>
+    + getPresignedDownloadUrl(fileId: string): Promise<PresignedDownloadMeta>
+  }
+
+  class GiteaBridgeService {
+    - giteaBaseUrl: string
+    + syncDepartmentsToOrgs(): Promise<SyncOrgSummary>
+    + provisionUserAndGrantOrgAccess(params: ProvisionGiteaUserParams): Promise<GiteaProvisionResult>
+    + handleWebhook(eventType: string, payload: Record<string, any>): Promise<WebhookResult>
+  }
+}
+
+package "6-Department Enterprise Domain Modules" as PkgDomains {
+  class ExecService {
+    - prisma: PrismaService
+    + getExecutiveCockpit(): Promise<CockpitMetricsDto>
+    + getCorporateDirectory(): Promise<DirectoryResponseDto>
+  }
+
+  class EngQaService {
+    - giteaBridge: GiteaBridgeService
+    + mergePullRequestWithGateCheck(repo: string, prNumber: number): Promise<GitPullRequest>
+    + approveQaSignOff(signOffId: string, actorId: string): Promise<QaSignOff>
+  }
+
+  class SecInfraService {
+    - approvalService: ApprovalEngineService
+    + requestVulnException(vulnId: string, reason: string, actorId: string): Promise<ApprovalRequest>
+    + executeGatedCdSync(deploymentId: string, actorId: string): Promise<SystemDeployment>
+  }
+
+  class PeopleService {
+    - atsService: AtsService
+    - dmsService: DmsService
+    + publishJobFromRequisition(reqId: string, actor: AuthenticatedUser): Promise<AtsJob>
+    + onboardCandidate(candId: string, dto: PeopleOnboardCandidateDto, actor: AuthenticatedUser): Promise<OnboardingReceipt>
+    + syncEmployeeHandbookFromGitea(dto: SyncHandbookDto, actor: AuthenticatedUser): Promise<SyncHandbookResult>
+  }
+
+  class AtsService {
+    + scheduleInterview(candId: string, dto: CreateInterviewDto, actor: AuthenticatedUser): Promise<AtsInterview>
+    + createOffer(candId: string, dto: CreateOfferDto, actor: AuthenticatedUser): Promise<AtsOffer>
+  }
+
+  class DmsService {
+    + uploadNewVersion(docId: string, dto: CreateDocumentVersionDto, actor: AuthenticatedUser): Promise<DmsDocumentVersion>
+    + publishDocument(docId: string, dto: PublishDocumentDto, actor: AuthenticatedUser): Promise<ApprovalRequest>
+  }
+}
+
+PkgCore -[hidden]down-> PkgDomains
+
+DepartmentGuard ..|> CanActivate
+ResourceAclGuard ..|> CanActivate
+PeopleService --|> BaseAuditedService
+SecInfraService --|> BaseAuditedService
+
+ResourceAclGuard --> RbacService : checks ACL
+PeopleService *-- AtsService : composes ATS
+PeopleService *-- DmsService : composes DMS
+EngQaService o-- GiteaBridgeService : uses Git API
+SecInfraService o-- StorageService : stores PoCs
+
+PeopleService --> ApprovalEngineService : OFFER & DOCUMENT
+PeopleService --> GiteaBridgeService : Org & Handbook
+SecInfraService --> ApprovalEngineService : VULN & DEPLOYMENT
+ExecService ..> RbacService : reads IAM matrix
+@enduml

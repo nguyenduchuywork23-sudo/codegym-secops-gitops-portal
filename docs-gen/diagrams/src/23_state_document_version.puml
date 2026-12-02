@@ -1,0 +1,31 @@
+@startuml
+skinparam dpi 220
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam roundcorner 4
+skinparam defaultFontName "DejaVu Sans"
+skinparam defaultFontSize 12
+skinparam linetype ortho
+skinparam packageStyle rectangle
+skinparam classAttributeIconSize 0
+skinparam sequenceMessageAlign center
+skinparam responseMessageBelowArrow true
+skinparam maxMessageSize 180
+
+state "DRAFT" as DRAFT : Phiên bản tài liệu nháp vừa tải lên MinIO S3
+state "PENDING_APPROVAL" as PENDING_APPROVAL : Đang chờ duyệt quy trình đa hình DOCUMENT
+state "PUBLISHED" as PUBLISHED : Phiên bản chính thức có hiệu lực toàn Tập đoàn
+state "REJECTED" as REJECTED : Bị từ chối ban hành, yêu cầu biên tập lại
+state "ARCHIVED" as ARCHIVED : Phiên bản cũ hết hiệu lực lưu trữ lịch sử
+
+[*] --> DRAFT : uploadVersion() [validFileAndAcl] / storeObjectInMinIO()
+[*] --> PUBLISHED : syncHandbookOrAutoArchive() [trustedSystemSource] / markOfficialVersion()
+DRAFT --> PENDING_APPROVAL : publishDocument() [hasDmsPublishPerm] / createApprovalRequest(DOCUMENT)
+PENDING_APPROVAL --> PUBLISHED : handleDocumentApproved() [allStepsApproved] / setIsOfficialTrue()
+PENDING_APPROVAL --> REJECTED : handleDocumentRejected() [stepRejected] / setIsOfficialFalse()
+REJECTED --> DRAFT : uploadRevision() [hasWriteAcl] / createNextVersionDraft()
+PUBLISHED --> ARCHIVED : supersedeVersion() [newerVersionPublished] / clearOfficialFlag()
+
+PUBLISHED --> [*] : retainOfficialRecord() [complianceRetention] / lockImmutableChecksum()
+ARCHIVED --> [*] : purgeExpiredArchive() [retentionWindowEnded] / setDeletedAt()
+@enduml

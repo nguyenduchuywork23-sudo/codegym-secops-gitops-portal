@@ -1,0 +1,62 @@
+@startuml
+skinparam dpi 220
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam roundcorner 4
+skinparam defaultFontName "DejaVu Sans"
+skinparam defaultFontSize 12
+skinparam packageStyle rectangle
+skinparam classAttributeIconSize 0
+skinparam sequenceMessageAlign center
+skinparam responseMessageBelowArrow true
+skinparam maxMessageSize 140
+skinparam BoxPadding 10
+<style>
+participant {
+  Padding 20
+}
+</style>
+
+autonumber "<b>[00]"
+
+actor "INFRA-SRE & EXEC-GRC" as Actor
+boundary "Next.js Web UI" as UI
+control "ApprovalEngineService" as Engine
+control "InfraCtrl & SecInfraService" as Infra
+entity "Deployment & System Entities" as Ent
+database "PostgreSQL (:5432)" as DB
+
+Actor -> UI : Phê duyệt DEPLOYMENT & thực thi CD Sync
+activate UI
+
+UI -> Engine : POST /api/approvals/requests/:reqId/approve
+activate Engine
+Engine -> DB : UPDATE approval_requests (status=APPROVED)
+activate DB
+DB --> Engine : ApprovalRequest (DEPLOYMENT, APPROVED)
+deactivate DB
+Engine ->> Infra : emitAsync(ApprovalEvents.DEPLOYMENT_APPROVED)
+Engine --> UI : HTTP 200 OK (DEPLOYMENT Approved)
+deactivate Engine
+
+UI -> Infra : POST /api/infra/deployments/:id/sync
+activate Infra
+Infra -> DB : evaluateDeploymentGates(Approval+QA+0 CritVuln)
+activate DB
+DB --> Infra : GateEvaluation {canSync, blockingReasons}
+deactivate DB
+
+alt Vi phạm bất kỳ chốt chặn nào (!canSync)
+  Infra --> UI : HTTP 400 Bad Request (Production CD Blocked)
+else Đạt cả 3 chốt chặn (canSync == true)
+  Infra -> Ent : $transaction: Deployment(SUCCEEDED) + SYNCED
+  activate Ent
+  Ent --> Infra : ManagedSystem (liveCommitSha, SYNCED)
+  deactivate Ent
+  Infra --> UI : HTTP 200 OK (Production CD Synced)
+end
+deactivate Infra
+
+UI --> Actor : Cập nhật trạng thái SYNCED hoặc lý do chặn
+deactivate UI
+@enduml

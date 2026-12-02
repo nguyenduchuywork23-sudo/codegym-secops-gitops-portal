@@ -1,0 +1,155 @@
+@startuml
+skinparam dpi 220
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam roundcorner 4
+skinparam defaultFontName "DejaVu Sans"
+skinparam defaultFontSize 12
+skinparam linetype ortho
+skinparam packageStyle rectangle
+skinparam classAttributeIconSize 0
+skinparam sequenceMessageAlign center
+skinparam responseMessageBelowArrow true
+skinparam maxMessageSize 180
+set namespaceSeparator none
+hide circle
+skinparam nodesep 75
+skinparam ranksep 60
+skinparam padding 4
+skinparam packageTitleAlignment left
+top to bottom direction
+
+skinparam entity {
+  BackgroundColor #FFFFFF
+  HeaderBackgroundColor #F1F5F9
+  BorderColor #0F172A
+  FontColor #0F172A
+  ArrowColor #1E293B
+}
+skinparam package {
+  BorderColor #334155
+  BackgroundColor #F8FAFC
+  FontColor #0F172A
+}
+
+package "Danh bạ 6 Khối Phòng ban & Cảnh báo (Corporate Directory)" as PkgDept {
+  entity "departments" as Department {
+    * id : uuid <<PK>>
+    --
+      head_user_id : uuid <<FK>>
+    * code : varchar / text <<UK>>
+    * slug : varchar / text <<UK>>
+    * gitea_org_name : varchar / text <<UK>>
+    * name : varchar / text
+    * workspace_path : varchar / text
+      gitea_org_id : int4
+      description : varchar / text
+    * is_active : boolean
+    * created_at : timestamptz
+    * updated_at : timestamptz
+      deleted_at : timestamptz
+  }
+  entity "department_members" as DepartmentMember {
+    * id : uuid <<PK>>
+    --
+    * department_id : uuid <<FK>>
+    * user_id : uuid <<FK>>
+    * member_role : enum(DepartmentMemberRole)
+    * is_primary : boolean
+      title : varchar / text
+    * joined_at : timestamptz
+    * created_at : timestamptz
+    * updated_at : timestamptz
+      deleted_at : timestamptz
+  }
+  entity "notifications" as Notification {
+    * id : uuid <<PK>>
+    --
+    * user_id : uuid <<FK>>
+      department_id : uuid <<FK>>
+    * type : enum(NotificationType)
+    * severity : varchar / text
+    * title : varchar / text
+    * message : varchar / text
+      link_url : varchar / text
+      entity_type : varchar / text
+      entity_id : varchar(64)
+    * is_read : boolean
+      read_at : timestamptz
+    * created_at : timestamptz
+    * updated_at : timestamptz
+      deleted_at : timestamptz
+  }
+}
+
+package "Định danh Nhân sự, Phiên đăng nhập & Khóa PAT (Core IAM)" as PkgIam {
+  entity "users" as User {
+    * id : uuid <<PK>>
+    --
+      primary_department_id : uuid <<FK>>
+      employee_code : varchar / text <<UK>>
+    * email : varchar / text <<UK>>
+      gitea_username : varchar / text <<UK>>
+      google_id : varchar(64) <<UK>>
+      github_id : varchar(64) <<UK>>
+      password_hash : varchar / text
+    * full_name : varchar / text
+      avatar_url : varchar / text
+      department : varchar / text
+      job_title : varchar / text
+      gitea_user_id : int4
+    * is_active : boolean
+    * email_verified : boolean
+      totp_secret : varchar / text
+    * totp_enabled : boolean
+      totp_backup_codes : jsonb
+      last_login_at : timestamptz
+    * created_at : timestamptz
+    * updated_at : timestamptz
+      deleted_at : timestamptz
+  }
+  entity "sessions" as Session {
+    * id : uuid <<PK>>
+    --
+    * user_id : uuid <<FK>>
+    * refresh_token_hash : varchar / text
+    * family_id : varchar(64)
+      user_agent : varchar / text
+      device_name : varchar / text
+      ip_address : varchar / text
+    * expires_at : timestamptz
+    * last_used_at : timestamptz
+      revoked_at : timestamptz
+      revoked_reason : varchar / text
+    * created_at : timestamptz
+    * updated_at : timestamptz
+      deleted_at : timestamptz
+  }
+  entity "personal_access_tokens" as PersonalAccessToken {
+    * id : uuid <<PK>>
+    --
+    * user_id : uuid <<FK>>
+    * token_hash : varchar / text <<UK>>
+    * name : varchar / text
+    * token_prefix : varchar / text
+      gitea_token_id : int4
+    * scopes : text[]
+      last_used_at : timestamptz
+      expires_at : timestamptz
+      revoked_at : timestamptz
+    * created_at : timestamptz
+    * updated_at : timestamptz
+      deleted_at : timestamptz
+  }
+}
+
+Department ||--|{ DepartmentMember
+User ||--|{ DepartmentMember
+Department |o--o{ User : "primary"
+User |o--o{ Department : "head"
+User ||--o{ Session
+User ||--o{ PersonalAccessToken
+User ||--o{ Notification
+Department |o--o{ Notification
+PkgDept -[hidden]right-> PkgIam
+@enduml

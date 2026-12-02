@@ -1,0 +1,43 @@
+@startuml
+skinparam dpi 220
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam roundcorner 4
+skinparam defaultFontName "DejaVu Sans"
+skinparam defaultFontSize 12
+skinparam linetype ortho
+skinparam packageStyle rectangle
+skinparam classAttributeIconSize 0
+skinparam sequenceMessageAlign center
+skinparam responseMessageBelowArrow true
+skinparam maxMessageSize 180
+
+|ENG-PROD|
+start
+:Commit mã nguồn lên nhánh tính năng\n& mở Pull Request trên Portal / Gitea;
+
+|Hệ thống Portal & Gitea|
+:Xác thực HMAC-SHA256 từ Gitea Webhook\n& khởi tạo CiCdPipeline;
+fork
+  :Thực thi chặng LINT_BUILD\n(TypeScript & ESLint);
+fork again
+  :Thực thi chặng UNIT_TEST\n(Jest Unit Suites);
+end fork
+:Thực thi SECURITY_SCAN đối chiếu\nSemgrep & SecurityGatePolicy;
+
+if (Phát hiện lỗi CRITICAL / SAST?) then (Vi phạm Gate)
+  :Đặt PipelineStatus = BLOCKED_GATE\n& khóa cờ isMergeable = false;
+  :Tự động mở Ticket Vulnerability\ngắn repoId + commitSha;
+  |CYBER-SEC|
+  :Tiếp nhận cảnh báo SLA, chấm CVSS v3.1\n& gán kỹ sư khắc phục;
+  stop
+else (Đạt chuẩn)
+  |Hệ thống Portal & Gitea|
+  :Cập nhật PipelineStatus = SUCCESS\n& GateStatus = PASSED;
+  |ENG-PROD|
+  :Code Review & hợp nhất Pull Request\n(Merge PR vào nhánh main);
+  |Hệ thống Portal & Gitea|
+  :Đánh dấu ManagedSystem = OUT_OF_SYNC\nchờ đợt Release tiếp theo;
+  stop
+endif
+@enduml

@@ -1,0 +1,56 @@
+@startuml
+skinparam dpi 220
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam roundcorner 4
+skinparam defaultFontName "DejaVu Sans"
+skinparam defaultFontSize 12
+skinparam linetype ortho
+skinparam packageStyle rectangle
+skinparam classAttributeIconSize 0
+skinparam sequenceMessageAlign center
+skinparam responseMessageBelowArrow true
+skinparam maxMessageSize 180
+
+|QA-REL|
+start
+:Đóng băng nhánh ReleaseTrain (FROZEN)\n& chốt Candidate Commit SHA;
+:Chạy bộ kiểm thử tự động\nPlaywright E2E (TestSuiteRun);
+if (100% E2E đạt & 0 Blocker?) then (Đạt chuẩn QA)
+  :Hoàn tất Checklist & ký duyệt\nQaSignOff = APPROVED;
+  :Chuyển ReleaseTrain sang\nREADY_FOR_DEPLOY;
+else (Còn lỗi hồi quy)
+  :Mở QaDefect gắn PR/Commit\n& yêu cầu ENG-PROD sửa lỗi;
+  stop
+endif
+
+|INFRA-SRE|
+:Tạo SystemDeployment & gửi yêu cầu\nphê duyệt đa hình DEPLOYMENT;
+
+|EXEC-GRC|
+:Đối chiếu QA Sign-off & quyết định\nyêu cầu DEPLOYMENT;
+if (Phê duyệt triển khai?) then (APPROVED)
+  |INFRA-SRE|
+  :Kích hoạt Đồng bộ Production CD\n(Execute Gated CD Sync);
+else (REJECTED)
+  :Hủy đợt triển khai & giữ nguyên\nphiên bản hiện hành;
+  stop
+endif
+
+|Hệ thống Portal & Gitea|
+:Kiểm tra 3 chốt chặn (DEPLOYMENT +\nQaSignOff + 0 Critical Vuln);
+fork
+  :Đồng bộ GitOps & cập nhật\nliveCommitSha = desiredCommitSha;
+fork again
+  :Đặt SystemSyncStatus = SYNCED,\nDeployment = SUCCEEDED & AuditLog;
+end fork
+
+|INFRA-SRE|
+if (Phát sinh sự cố sau Sync?) then (Sự cố)
+  :Kích hoạt 1-Click Rollback về\npreviousCommitSha tức thời;
+  stop
+else (Ổn định HEALTHY)
+  :Đánh dấu ReleaseTrain = RELEASED;
+  stop
+endif
+@enduml

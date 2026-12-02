@@ -1,0 +1,38 @@
+@startuml
+skinparam dpi 220
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam roundcorner 4
+skinparam defaultFontName "DejaVu Sans"
+skinparam defaultFontSize 12
+skinparam linetype ortho
+skinparam packageStyle rectangle
+skinparam classAttributeIconSize 0
+skinparam sequenceMessageAlign center
+skinparam responseMessageBelowArrow true
+skinparam maxMessageSize 180
+skinparam nodesep 60
+skinparam ranksep 65
+
+state "APPLIED" as APPLIED : Hồ sơ mới nộp kèm CV
+state "SCREENING" as SCREENING : PEOPLE-OPS sàng lọc năng lực
+state "INTERVIEW" as INTERVIEW : Phỏng vấn đồng bộ Google Calendar
+state "OFFER_PENDING" as OFFER_PENDING : Chờ duyệt đa hình OFFER
+state "OFFERED" as OFFERED : Đề nghị lương đã APPROVED
+state "HIRED" as HIRED : Hoàn tất Atomic Onboarding
+state "REJECTED" as REJECTED : Dừng quy trình tuyển dụng
+
+[*] --> APPLIED : createCandidate()\n[validEmail] /\nuploadCvMinIO()
+APPLIED --> SCREENING : moveStage()\n[cvQualified] /\nassignRecruiter()
+SCREENING --> INTERVIEW : scheduleInterview()\n[slotAvailable] /\nsyncGoogleCalendar()
+INTERVIEW --> OFFER_PENDING : createOffer()\n[avgScore >= 3.5] /\ncreateRequest(OFFER)
+OFFER_PENDING --> OFFERED : handleOfferApproved()\n[status == APPROVED] /\nmarkOfferApproved()
+OFFERED --> HIRED : onboardCandidate()\n[offerApproved] /\nprovisionIamGiteaDms()
+
+SCREENING --> REJECTED : rejectCandidate()\n[failedScreen] /\nwriteAuditLog()
+INTERVIEW --> REJECTED : submitScorecard()\n[rec == NO_HIRE] /\nnotifyApplicant()
+OFFER_PENDING --> REJECTED : handleOfferRejected()\n[status == REJECTED] /\ncloseOffer()
+
+HIRED --> [*] : finalizeHire()\n[giteaGranted] /\nupdateReqFilled()
+REJECTED --> [*] : archiveRecord()\n[retentionRule] /\nlockCandidate()
+@enduml

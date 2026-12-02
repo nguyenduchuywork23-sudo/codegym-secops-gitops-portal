@@ -1,0 +1,297 @@
+@startuml
+skinparam dpi 220
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam roundcorner 4
+skinparam defaultFontName "DejaVu Sans"
+skinparam defaultFontSize 12
+skinparam linetype ortho
+skinparam packageStyle rectangle
+skinparam classAttributeIconSize 0
+skinparam sequenceMessageAlign center
+skinparam responseMessageBelowArrow true
+skinparam maxMessageSize 180
+set namespaceSeparator none
+hide circle
+skinparam nodesep 60
+skinparam ranksep 60
+skinparam padding 4
+skinparam packageTitleAlignment left
+left to right direction
+
+skinparam entity {
+  BackgroundColor #FFFFFF
+  HeaderBackgroundColor #F1F5F9
+  BorderColor #0F172A
+  FontColor #0F172A
+  ArrowColor #1E293B
+}
+skinparam package {
+  BorderColor #334155
+  BackgroundColor #F8FAFC
+  FontColor #0F172A
+}
+
+package "ATS & Onboarding" as PkgAts {
+  entity "job_requisitions" as JobRequisition {
+    * id : uuid <<PK>>
+    --
+    * department_id : uuid <<FK>>
+      target_role_id : uuid <<FK>>
+    * requested_by_id : uuid <<FK>>
+      approved_by_id : uuid <<FK>>
+    * code : varchar / text <<UK>>
+    * title : varchar / text
+    * employment_type : enum(EmploymentType)
+    * headcount : int4
+    * filled_count : int4
+      budget_min : float8
+      budget_max : float8
+    * currency : varchar / text
+    * priority : varchar / text
+    * status : enum(RequisitionStatus)
+      justification : varchar / text
+      target_start_date : timestamptz
+    * created_at : timestamptz
+    * updated_at : timestamptz
+      deleted_at : timestamptz
+  }
+  entity "ats_jobs" as AtsJob {
+    * id : uuid <<PK>>
+    --
+      requisition_id : uuid <<FK>>
+      department_id : uuid <<FK>>
+      hiring_manager_id : uuid <<FK>>
+    * created_by_id : uuid <<FK>>
+    * code : varchar / text <<UK>>
+    * title : varchar / text
+    * department : varchar / text
+      location : varchar / text
+    * employment_type : enum(EmploymentType)
+    * status : enum(JobStatus)
+    * description : varchar / text
+      requirements : varchar / text
+      salary_min : float8
+      salary_max : float8
+    * currency : varchar / text
+    * headcount : int4
+      published_at : timestamptz
+      closed_at : timestamptz
+    * created_at : timestamptz
+    * updated_at : timestamptz
+      deleted_at : timestamptz
+  }
+  entity "ats_candidates" as AtsCandidate {
+    * id : uuid <<PK>>
+    --
+    * job_id : uuid <<FK>>
+      requisition_id : uuid <<FK>>
+      target_department_id : uuid <<FK>>
+      resume_file_id : uuid <<FK>>
+      nda_file_id : uuid <<FK>>
+      assigned_recruiter_id : uuid <<FK>>
+      onboarded_user_id : uuid <<FK>> <<UK>>
+    * first_name : varchar / text
+    * last_name : varchar / text
+    * full_name : varchar / text
+    * email : varchar / text
+      phone : varchar / text
+      linkedin_url : varchar / text
+      portfolio_url : varchar / text
+      source : varchar / text
+    * stage : enum(CandidateStage)
+    * stage_order : int4
+      notes : varchar / text
+    * gitea_access_granted : boolean
+      onboarded_at : timestamptz
+    * created_at : timestamptz
+    * updated_at : timestamptz
+      deleted_at : timestamptz
+  }
+  entity "ats_interviews" as AtsInterview {
+    * id : uuid <<PK>>
+    --
+    * candidate_id : uuid <<FK>>
+    * interviewer_id : uuid <<FK>>
+    * title : varchar / text
+    * round : int4
+    * scheduled_start : timestamptz
+    * scheduled_end : timestamptz
+    * timezone : varchar / text
+      meeting_url : varchar / text
+      location : varchar / text
+    * status : enum(InterviewStatus)
+      google_event_id : varchar(64)
+    * calendar_sync_status : enum(CalendarSyncStatus)
+      calendar_sync_meta : jsonb
+      notes : varchar / text
+    * created_at : timestamptz
+    * updated_at : timestamptz
+      deleted_at : timestamptz
+  }
+  entity "ats_scorecards" as AtsScorecard {
+    * id : uuid <<PK>>
+    --
+    * interview_id : uuid <<FK>>
+    * candidate_id : uuid <<FK>>
+    * reviewer_id : uuid <<FK>>
+    * technical_score : int4
+    * communication_score : int4
+    * problem_solving_score : int4
+    * culture_fit_score : int4
+    * overall_score : float8
+    * recommendation : enum(HireRecommendation)
+      strengths : varchar / text
+      concerns : varchar / text
+      feedback : varchar / text
+    * submitted_at : timestamptz
+    * created_at : timestamptz
+    * updated_at : timestamptz
+      deleted_at : timestamptz
+  }
+  entity "ats_offers" as AtsOffer {
+    * id : uuid <<PK>>
+    --
+    * candidate_id : uuid <<FK>>
+    * job_id : uuid <<FK>>
+      target_department_id : uuid <<FK>>
+      offered_role_id : uuid <<FK>>
+      offer_letter_file_id : uuid <<FK>>
+      approval_request_id : uuid <<FK>>
+    * created_by_id : uuid <<FK>>
+    * title : varchar / text
+    * base_salary : float8
+    * currency : varchar / text
+      signing_bonus : float8
+      equity : varchar / text
+    * start_date : timestamptz
+      expires_at : timestamptz
+      terms : varchar / text
+    * status : enum(OfferStatus)
+      sent_at : timestamptz
+      responded_at : timestamptz
+    * created_at : timestamptz
+    * updated_at : timestamptz
+      deleted_at : timestamptz
+  }
+}
+
+package "MinIO Storage & DMS" as PkgStorageDms {
+  entity "files" as StoredFile {
+    * id : uuid <<PK>>
+    --
+      department_id : uuid <<FK>>
+    * uploaded_by : uuid <<FK>>
+    * original_name : varchar / text
+    * mime_type : varchar / text
+    * bucket : varchar / text
+    * current_version : int4
+    * size_bytes : int4
+      module : varchar / text
+      entity_type : varchar / text
+      entity_id : varchar(64)
+    * created_at : timestamptz
+    * updated_at : timestamptz
+      deleted_at : timestamptz
+  }
+  entity "file_versions" as FileVersion {
+    * id : uuid <<PK>>
+    --
+    * file_id : uuid <<FK>>
+    * uploaded_by : uuid <<FK>>
+    * s3_key : varchar / text <<UK>>
+    * version_number : int4
+    * version_label : varchar / text
+    * checksum : varchar / text
+      sha256 : varchar / text
+    * size_bytes : int4
+    * mime_type : varchar / text
+      change_note : varchar / text
+    * is_uploaded : boolean
+    * created_at : timestamptz
+    * updated_at : timestamptz
+      deleted_at : timestamptz
+  }
+  entity "dms_folders" as DmsFolder {
+    * id : uuid <<PK>>
+    --
+      parent_id : uuid <<FK>>
+      department_id : uuid <<FK>>
+      synced_repo_id : uuid <<FK>>
+    * created_by_id : uuid <<FK>>
+    * name : varchar / text
+    * slug : varchar / text
+      description : varchar / text
+    * path : varchar / text
+      department : varchar / text
+      synced_branch : varchar / text
+    * is_system : boolean
+    * created_at : timestamptz
+    * updated_at : timestamptz
+      deleted_at : timestamptz
+  }
+  entity "dms_documents" as DmsDocument {
+    * id : uuid <<PK>>
+    --
+      folder_id : uuid <<FK>>
+      department_id : uuid <<FK>>
+      current_file_id : uuid <<FK>>
+      synced_repo_id : uuid <<FK>>
+    * owner_id : uuid <<FK>>
+      candidate_id : uuid <<FK>>
+      vuln_project_id : uuid <<FK>>
+    * code : varchar / text <<UK>>
+    * title : varchar / text
+      description : varchar / text
+    * category : enum(DocumentCategory)
+    * mime_type : varchar / text
+    * status : enum(DocumentStatus)
+    * current_version_label : varchar / text
+      synced_file_path : varchar / text
+      synced_commit_sha : varchar / text
+    * tags : text[]
+      published_at : timestamptz
+    * created_at : timestamptz
+    * updated_at : timestamptz
+      deleted_at : timestamptz
+  }
+  entity "dms_document_versions" as DmsDocumentVersion {
+    * id : uuid <<PK>>
+    --
+    * document_id : uuid <<FK>>
+    * file_id : uuid <<FK>>
+      file_version_id : uuid <<FK>>
+      approval_request_id : uuid <<FK>>
+    * uploaded_by_id : uuid <<FK>>
+    * version_number : int4
+    * version_label : varchar / text
+      git_commit_sha : varchar / text
+      change_log : varchar / text
+      content_markdown : varchar / text
+    * status : enum(DocumentStatus)
+    * is_official : boolean
+      published_at : timestamptz
+    * created_at : timestamptz
+    * updated_at : timestamptz
+      deleted_at : timestamptz
+  }
+}
+
+JobRequisition |o--o{ AtsJob
+JobRequisition |o--o{ AtsCandidate
+AtsJob ||--o{ AtsCandidate
+AtsJob ||--o{ AtsOffer
+AtsCandidate ||--o{ AtsInterview
+AtsInterview ||--|{ AtsScorecard
+AtsCandidate ||--|{ AtsScorecard
+AtsCandidate ||--o{ AtsOffer
+StoredFile ||--|{ FileVersion
+DmsFolder |o--o{ DmsDocument
+DmsDocument ||--|{ DmsDocumentVersion
+StoredFile |o--o{ DmsDocument
+StoredFile ||--|{ DmsDocumentVersion
+FileVersion |o--o{ DmsDocumentVersion
+StoredFile |o--o{ AtsCandidate
+StoredFile |o--o{ AtsOffer
+AtsCandidate |o--o{ DmsDocument
+@enduml

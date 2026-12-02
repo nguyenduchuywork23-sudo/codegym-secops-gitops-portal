@@ -1,0 +1,63 @@
+@startuml
+skinparam dpi 220
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam roundcorner 4
+skinparam defaultFontName "DejaVu Sans"
+skinparam defaultFontSize 12
+skinparam packageStyle rectangle
+skinparam classAttributeIconSize 0
+skinparam sequenceMessageAlign center
+skinparam responseMessageBelowArrow true
+skinparam maxMessageSize 140
+skinparam BoxPadding 10
+<style>
+participant {
+  Padding 20
+}
+</style>
+
+autonumber "<b>[00]"
+
+actor "CYBER-SEC & Cấp duyệt" as Actor
+boundary "Next.js Web UI" as UI
+control "SecInfraService (@OnEvent)" as SecSvc
+control "ApprovalEngineService" as Engine
+entity "Vulnerability Entity" as Vuln
+database "PostgreSQL (:5432)" as DB
+
+Actor -> UI : Trình ngoại lệ VULN_EXCEPTION & duyệt 2 cấp
+activate UI
+
+UI -> SecSvc : POST /api/sec/vulnerabilities/:id/request-exception
+activate SecSvc
+SecSvc -> Engine : createRequest(VULN_EXCEPTION, totalSteps=2)
+activate Engine
+Engine -> DB : INSERT approval_requests (step=1, PENDING)
+activate DB
+DB --> Engine : ApprovalRequest (step=1/2, PENDING)
+deactivate DB
+Engine --> SecSvc : ApprovalRequestDto
+deactivate Engine
+SecSvc --> UI : HTTP 201 Created (Chờ duyệt Cấp 1 & Cấp 2)
+deactivate SecSvc
+
+UI -> Engine : POST /api/approvals/requests/:id/approve (Cấp 1->2)
+activate Engine
+Engine -> DB : UPDATE approval_requests (status=APPROVED)
+activate DB
+DB --> Engine : ApprovalRequest (step=2/2, APPROVED)
+deactivate DB
+Engine ->> SecSvc : emitAsync(VULN_EXCEPTION_APPROVED)
+activate SecSvc
+SecSvc -> Vuln : updateMany(RISK_ACCEPTED, resolvedAt)
+activate Vuln
+Vuln --> SecSvc : Vulnerability (RISK_ACCEPTED)
+deactivate Vuln
+deactivate SecSvc
+Engine --> UI : HTTP 200 OK (Approved & Risk Accepted)
+deactivate Engine
+
+UI --> Actor : Cập nhật trạng thái lỗ hổng RISK_ACCEPTED
+deactivate UI
+@enduml

@@ -1,0 +1,88 @@
+@startuml
+skinparam dpi 220
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam roundcorner 4
+skinparam defaultFontName "DejaVu Sans"
+skinparam defaultFontSize 12
+skinparam packageStyle rectangle
+skinparam classAttributeIconSize 0
+skinparam sequenceMessageAlign center
+skinparam responseMessageBelowArrow true
+skinparam maxMessageSize 180
+skinparam nodesep 36
+skinparam ranksep 65
+
+left to right direction
+
+together {
+  actor "Nhân sự Nội bộ\n(Employee)" as Emp
+  actor "Lãnh đạo & Kiểm toán\n(EXEC-GRC)" as Exec
+  actor "Kỹ sư Sản phẩm\n(ENG-PROD)" as Eng
+  actor "Chuyên gia An ninh\n(CYBER-SEC)" as Sec
+  actor "Kỹ sư Hạ tầng SRE\n(INFRA-SRE)" as Infra
+  actor "Kỹ sư Chất lượng QA\n(QA-REL)" as Qa
+  actor "Chuyên viên Nhân sự\n(PEOPLE-OPS)" as People
+}
+
+rectangle "Hệ thống Enterprise SEC-OPS, GitOps & GRC Portal" {
+  usecase "Đăng nhập SSO / OAuth2 &\nQuản lý Phiên Bảo mật" as UC_Auth
+  usecase "Xác thực TOTP 2FA\n(RFC 6238)" as UC_2FA
+  usecase "Tra cứu Danh bạ 6 Khối &\nThông báo Thời gian thực" as UC_Dir
+  usecase "Giám sát KPI Tập đoàn &\nNhật ký Audit Bất biến" as UC_Exec
+  usecase "Xử lý Phê duyệt Đa hình\n(OFFER / DOC / VULN / DEPLOY)" as UC_Approval
+  usecase "Quản lý Kho mã Git, Pull Request &\nPipeline CI/CD" as UC_Eng
+  usecase "Quản lý Vòng đời Lỗ hổng &\nChính sách Security Gate" as UC_Sec
+  usecase "Kết xuất Báo cáo Đánh giá\nAn ninh sang DMS" as UC_SecReport
+  usecase "Đồng bộ Hệ thống Managed Systems &\nTriển khai Production CD" as UC_Infra
+  usecase "Khôi phục Tức thời\n(1-Click Rollback)" as UC_Rollback
+  usecase "Điều phối Release Train, E2E Suite &\nKý duyệt QA Sign-off" as UC_Qa
+  usecase "Quản lý Yêu cầu Định biên &\nTuyển dụng ATS Kanban" as UC_Ats
+  usecase "Onboarding Nguyên tử\n(IAM + Gitea Org + DMS)" as UC_Onboard
+  usecase "Quản trị Tài liệu Tập đoàn DMS &\nĐồng bộ Sổ tay Nhân sự" as UC_Dms
+  usecase "Kiểm tra Phân quyền RBAC,\nDepartment Scope & ACL" as UC_Rbac
+}
+
+together {
+  actor "Gitea Git Engine" as Gitea <<System>>
+  actor "Google OAuth2 &\nCalendar API" as Google <<System>>
+  actor "MinIO S3 Storage" as MinIO <<System>>
+}
+
+Exec --|> Emp
+Eng --|> Emp
+Sec --|> Emp
+Infra --|> Emp
+Qa --|> Emp
+People --|> Emp
+
+Emp -- UC_Auth
+Emp -- UC_Dir
+Exec -- UC_Exec
+Exec -- UC_Approval
+Eng -- UC_Eng
+Sec -- UC_Sec
+Infra -- UC_Infra
+Qa -- UC_Qa
+People -- UC_Ats
+People -- UC_Onboard
+People -- UC_Dms
+
+UC_Auth -- Google
+UC_Ats -- Google
+UC_Eng -- Gitea
+UC_Infra -- Gitea
+UC_Onboard -- Gitea
+UC_Dms -- Gitea
+UC_Dms -- MinIO
+UC_SecReport -- MinIO
+
+UC_2FA ..> UC_Auth : <<extend>>
+UC_SecReport ..> UC_Sec : <<extend>>
+UC_Rollback ..> UC_Infra : <<extend>>
+
+UC_Exec ..> UC_Rbac : <<include>>
+UC_Approval ..> UC_Rbac : <<include>>
+UC_Infra ..> UC_Approval : <<include>>
+UC_Onboard ..> UC_Rbac : <<include>>
+@enduml

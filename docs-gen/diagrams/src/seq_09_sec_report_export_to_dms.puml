@@ -1,0 +1,58 @@
+@startuml
+skinparam dpi 220
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam roundcorner 4
+skinparam defaultFontName "DejaVu Sans"
+skinparam defaultFontSize 12
+skinparam packageStyle rectangle
+skinparam classAttributeIconSize 0
+skinparam sequenceMessageAlign center
+skinparam responseMessageBelowArrow true
+skinparam maxMessageSize 140
+skinparam BoxPadding 10
+<style>
+participant {
+  Padding 20
+}
+</style>
+
+autonumber "<b>[00]"
+
+actor "Trưởng khối CYBER-SEC" as Lead
+boundary "Next.js Web UI" as UI
+control "SecController" as Ctrl
+control "SecInfraSvc & StorageSvc" as Svc
+entity "Prisma / PostgreSQL" as DB
+database "MinIO S3 (:9000)" as MinIO
+
+Lead -> UI : Chọn dự án/kho mã & nhấn Generate Report
+activate UI
+
+UI -> Ctrl : POST /api/sec/reports/generate (dto)
+activate Ctrl
+Ctrl -> Svc : generateSecReport(dto, user)
+activate Svc
+Svc -> DB : loadReportScopeData(projectId, repoId)
+activate DB
+DB --> Svc : VulnProject + GitRepository + Vulns[]
+deactivate DB
+
+Svc -> MinIO : putObject(secops-files, s3Key, report v1.0)
+activate MinIO
+MinIO --> Svc : Stored S3 Object + Presigned GET URL
+deactivate MinIO
+
+Svc -> DB : create DmsDocument(RPT-*), v1.0 & ResourceAcl
+activate DB
+DB --> Svc : DmsDocument (/security-assessments, PUBLISHED)
+deactivate DB
+
+Svc --> Ctrl : {document, version: v1.0, downloadUrl}
+deactivate Svc
+Ctrl --> UI : HTTP 201 Created (Published v1.0 to DMS)
+deactivate Ctrl
+
+UI --> Lead : Hiển thị bản xem trước & liên kết DMS v1.0
+deactivate UI
+@enduml

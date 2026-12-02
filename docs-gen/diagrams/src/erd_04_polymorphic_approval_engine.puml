@@ -1,0 +1,140 @@
+@startuml
+skinparam dpi 220
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam roundcorner 4
+skinparam defaultFontName "DejaVu Sans"
+skinparam defaultFontSize 12
+skinparam linetype ortho
+skinparam packageStyle rectangle
+skinparam classAttributeIconSize 0
+skinparam sequenceMessageAlign center
+skinparam responseMessageBelowArrow true
+skinparam maxMessageSize 180
+set namespaceSeparator none
+hide circle
+skinparam nodesep 55
+skinparam ranksep 70
+skinparam padding 4
+skinparam packageTitleAlignment left
+left to right direction
+
+skinparam entity {
+  BackgroundColor #FFFFFF
+  HeaderBackgroundColor #F1F5F9
+  BorderColor #0F172A
+  FontColor #0F172A
+  ArrowColor #1E293B
+}
+skinparam package {
+  BorderColor #334155
+  BackgroundColor #F8FAFC
+  FontColor #0F172A
+}
+
+package "Động cơ Phê duyệt Đa hình (Polymorphic Approval Engine)" as PkgEngine {
+  entity "approval_workflows" as ApprovalWorkflow {
+    * id : uuid <<PK>>
+    --
+      department_id : uuid <<FK>>
+    * code : varchar / text <<UK>>
+    * name : varchar / text
+    * entity_type : enum(ApprovalEntityType)
+      description : varchar / text
+    * is_active : boolean
+    * steps : jsonb
+    * created_at : timestamptz
+    * updated_at : timestamptz
+      deleted_at : timestamptz
+  }
+  entity "approval_steps" as ApprovalStep {
+    * id : uuid <<PK>>
+    --
+    * workflow_id : uuid <<FK>>
+      approver_user_id : uuid <<FK>>
+    * step_order : int4
+    * name : varchar / text
+      required_role : varchar / text
+      department_code : varchar / text
+    * require_qa_sign_off : boolean
+    * min_approvals : int4
+    * created_at : timestamptz
+    * updated_at : timestamptz
+      deleted_at : timestamptz
+  }
+  entity "approval_requests" as ApprovalRequest {
+    * id : uuid <<PK>>
+    --
+    * workflow_id : uuid <<FK>>
+      department_id : uuid <<FK>>
+    * requester_id : uuid <<FK>>
+    * entity_type : enum(ApprovalEntityType)
+    * entity_id : varchar(64)
+      title : varchar / text
+      summary : varchar / text
+    * current_step : int4
+    * total_steps : int4
+    * status : enum(ApprovalStatus)
+      context : jsonb
+      decided_at : timestamptz
+    * created_at : timestamptz
+    * updated_at : timestamptz
+      deleted_at : timestamptz
+  }
+  entity "approval_logs" as ApprovalLog {
+    * id : uuid <<PK>>
+    --
+    * request_id : uuid <<FK>>
+    * actor_id : uuid <<FK>>
+    * step : int4
+    * action : enum(ApprovalAction)
+      comment : varchar / text
+    * created_at : timestamptz
+    * updated_at : timestamptz
+      deleted_at : timestamptz
+  }
+}
+
+package "4 Thực thể Nghiệp vụ Đích (Polymorphic Targets)" as PkgTargets {
+  entity "ats_offers" as AtsOffer {
+    * id : uuid <<PK>>
+    --
+      approval_request_id : uuid <<FK>>
+    * status : enum(OfferStatus)
+    * title : varchar / text
+  }
+  entity "dms_document_versions" as DmsDocumentVersion {
+    * id : uuid <<PK>>
+    --
+      approval_request_id : uuid <<FK>>
+    * version_label : varchar / text
+    * status : enum(DocumentStatus)
+  }
+  entity "vulnerabilities" as Vulnerability {
+    * id : uuid <<PK>>
+    --
+      approval_request_id : uuid <<FK>>
+    * code : varchar / text <<UK>>
+    * status : enum(VulnStatus)
+  }
+  entity "system_deployments" as SystemDeployment {
+    * id : uuid <<PK>>
+    --
+      approval_request_id : uuid <<FK>>
+    * code : varchar / text <<UK>>
+    * status : enum(DeploymentStatus)
+  }
+}
+
+ApprovalWorkflow ||--|{ ApprovalStep
+ApprovalWorkflow ||--o{ ApprovalRequest
+ApprovalRequest ||--|{ ApprovalLog
+ApprovalRequest |o--o{ AtsOffer : "OFFER"
+ApprovalRequest |o--o{ DmsDocumentVersion : "DOCUMENT"
+ApprovalRequest |o--o{ Vulnerability : "VULN_EXCEPTION"
+ApprovalRequest |o--o{ SystemDeployment : "DEPLOYMENT"
+ApprovalLog -[hidden]-> AtsOffer
+ApprovalLog -[hidden]-> DmsDocumentVersion
+ApprovalStep -[hidden]-> Vulnerability
+ApprovalStep -[hidden]-> SystemDeployment
+@enduml

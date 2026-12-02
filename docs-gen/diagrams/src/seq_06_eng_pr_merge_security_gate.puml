@@ -1,0 +1,55 @@
+@startuml
+skinparam dpi 220
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam roundcorner 4
+skinparam defaultFontName "DejaVu Sans"
+skinparam defaultFontSize 12
+skinparam packageStyle rectangle
+skinparam classAttributeIconSize 0
+skinparam sequenceMessageAlign center
+skinparam responseMessageBelowArrow true
+skinparam maxMessageSize 140
+skinparam BoxPadding 10
+<style>
+participant {
+  Padding 20
+}
+</style>
+
+autonumber "<b>[00]"
+
+actor "Tech Lead ENG-PROD" as Lead
+boundary "Next.js Web UI" as UI
+control "EngController & EngQaService" as Eng
+entity "Prisma / PostgreSQL" as DB
+database "Gitea Engine (:3002)" as Gitea
+
+Lead -> UI : Nhấn Merge Pull Request (#prNumber)
+activate UI
+
+UI -> Eng : POST /api/eng/repos/:repo/pulls/:prNumber/merge
+activate Eng
+Eng -> DB : query SecurityGatePolicy & Open Vulns
+activate DB
+DB --> Eng : activePolicies + openCritical/HighVulns
+deactivate DB
+
+alt Vi phạm SecurityGatePolicy (Gate = BLOCKED)
+  Eng --> UI : HTTP 400 Bad Request (Security Gate Blocked)
+else Đạt Security Gate & Review (Gate = PASSED)
+  Eng -> Gitea : POST /api/v1/repos/{org}/{repo}/pulls/:pr/merge
+  activate Gitea
+  Gitea --> Eng : Merged (mergedCommitSha)
+  deactivate Gitea
+  Eng -> DB : update PR(MERGED) & create CiCdPipeline(PUSH)
+  activate DB
+  DB --> Eng : GitPullRequest(MERGED) + CiCdPipeline
+  deactivate DB
+  Eng --> UI : HTTP 201 Created (mergedCommitSha, pipeline)
+end
+deactivate Eng
+
+UI --> Lead : Hiển thị trạng thái MERGED hoặc lý do chặn
+deactivate UI
+@enduml

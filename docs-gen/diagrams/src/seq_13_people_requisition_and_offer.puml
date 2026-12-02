@@ -1,0 +1,56 @@
+@startuml
+skinparam dpi 220
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam roundcorner 4
+skinparam defaultFontName "DejaVu Sans"
+skinparam defaultFontSize 12
+skinparam packageStyle rectangle
+skinparam classAttributeIconSize 0
+skinparam sequenceMessageAlign center
+skinparam responseMessageBelowArrow true
+skinparam maxMessageSize 140
+skinparam BoxPadding 10
+<style>
+participant {
+  Padding 20
+}
+</style>
+
+autonumber "<b>[00]"
+
+actor "Chuyên viên PEOPLE-OPS" as Hr
+boundary "Next.js Web UI" as UI
+control "PeopleController & PeopleSvc" as People
+control "ApprovalEngineService" as Engine
+entity "Requisition & AtsJob" as Ent
+database "PostgreSQL (:5432)" as DB
+
+Hr -> UI : Duyệt định biên, mở tin ATS & trình Offer
+activate UI
+
+UI -> People : POST /api/people/requisitions/:id/approve
+activate People
+People -> Ent : update Requisition(APPROVED) & publish AtsJob
+activate Ent
+Ent --> People : JobRequisition(APPROVED) + AtsJob(OPEN)
+deactivate Ent
+People --> UI : HTTP 200 OK (Định biên & Tin tuyển dụng mở)
+deactivate People
+
+UI -> People : POST /api/people/ats/candidates/:id/offers
+activate People
+People -> DB : INSERT ats_offers (status=PENDING_APPROVAL)
+activate DB
+DB --> People : AtsOffer (baseSalary, targetDepartmentId)
+deactivate DB
+People -> Engine : createRequest(entityType=OFFER, offerId)
+activate Engine
+Engine --> People : ApprovalRequest (PENDING)
+deactivate Engine
+People --> UI : HTTP 201 Created (stage=OFFER_PENDING)
+deactivate People
+
+UI --> Hr : Hiển thị Offer chờ duyệt trên Kanban & Inbox
+deactivate UI
+@enduml

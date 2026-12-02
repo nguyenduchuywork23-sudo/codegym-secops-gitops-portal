@@ -1,0 +1,63 @@
+@startuml
+skinparam dpi 220
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam roundcorner 4
+skinparam defaultFontName "DejaVu Sans"
+skinparam defaultFontSize 12
+skinparam packageStyle rectangle
+skinparam classAttributeIconSize 0
+skinparam sequenceMessageAlign center
+skinparam responseMessageBelowArrow true
+skinparam maxMessageSize 140
+skinparam BoxPadding 10
+<style>
+participant {
+  Padding 20
+}
+</style>
+
+autonumber "<b>[00]"
+
+actor "Chuyên viên & Cấp duyệt" as Actor
+boundary "Next.js Web UI" as UI
+control "DmsService & StorageSvc" as Dms
+control "ApprovalEngineService" as Engine
+entity "Prisma / PostgreSQL" as DB
+database "MinIO S3 (:9000)" as MinIO
+
+Actor -> UI : Tải lên bản mới v2.0 & trình duyệt ban hành
+activate UI
+
+UI -> Dms : POST /api/people/dms/documents/:id/versions
+activate Dms
+Dms -> DB : create FileVersion(v2) & DocVersion(v2.0, DRAFT)
+activate DB
+DB --> Dms : Version v2.0 + presignedPutUrl (3600s)
+deactivate DB
+Dms --> UI : HTTP 201 Created {version: v2.0, uploadUrl}
+deactivate Dms
+
+UI -> MinIO : PUT uploadUrl (Binary Payload v2.0 + SHA-256)
+activate MinIO
+MinIO --> UI : HTTP 200 OK (S3 Object ETag)
+deactivate MinIO
+
+UI -> Dms : POST /api/people/dms/documents/:id/publish
+activate Dms
+Dms -> Engine : createRequest(DOCUMENT, version=v2.0)
+activate Engine
+Engine --> Dms : ApprovalRequest (PENDING)
+deactivate Engine
+Dms --> UI : HTTP 201 Created (status=PENDING_APPROVAL)
+deactivate Dms
+
+UI -> Engine : POST /api/approvals/requests/:reqId/approve
+activate Engine
+Engine ->> Dms : emitAsync(ApprovalEvents.DOCUMENT_APPROVED)
+Engine --> UI : HTTP 200 OK (v2.0 PUBLISHED, v1.0=false)
+deactivate Engine
+
+UI --> Actor : Hiển thị tài liệu v2.0 PUBLISHED chính thức
+deactivate UI
+@enduml

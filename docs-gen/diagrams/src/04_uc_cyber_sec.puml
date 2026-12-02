@@ -1,0 +1,48 @@
+@startuml
+skinparam dpi 220
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam roundcorner 4
+skinparam defaultFontName "DejaVu Sans"
+skinparam defaultFontSize 12
+skinparam packageStyle rectangle
+skinparam classAttributeIconSize 0
+skinparam sequenceMessageAlign center
+skinparam responseMessageBelowArrow true
+skinparam maxMessageSize 180
+
+left to right direction
+
+actor "Chuyên viên Kiểm thử Xâm nhập\n(PENTESTER)" as Pentester
+actor "Trưởng khối An ninh mạng\n(SECURITY_LEAD)" as SecLead
+actor "Gitea Rule Repo\n(cyber-sec)" as Gitea <<System>>
+actor "MinIO S3 Storage\n(vuln-pocs / dms-files)" as MinIO <<System>>
+
+SecLead --|> Pentester
+
+rectangle "Hệ thống Enterprise SEC-OPS, GitOps & GRC Portal" {
+  usecase "Giám sát Phân bổ Rủi ro CVSS v3.1 &\nĐếm ngược Vi phạm SLA" as UC_SecOverview
+  usecase "Ghi nhận & Cập nhật Lỗ hổng\ngắn với Repo + Commit SHA" as UC_ManageVuln
+  usecase "Tính toán Điểm chuẩn\nCVSS v3.1 Vector" as UC_CalcCvss
+  usecase "Đính kèm Bằng chứng Khai thác\n(Upload PoC Artifact)" as UC_UploadPoc
+  usecase "Xác minh Vá lỗi (Re-test) &\nĐóng Lỗ hổng (CLOSED)" as UC_VerifyFix
+  usecase "Đề xuất Ngoại lệ Chấp nhận Rủi ro\n(Trigger VULN_EXCEPTION Approval)" as UC_RiskException
+  usecase "Quản trị Chính sách Security Gate &\nTập luật Semgrep SAST" as UC_SecGates
+  usecase "Kết xuất Báo cáo Đánh giá An ninh\n(Push v1.0 sang Corporate DMS)" as UC_ExportReport
+}
+
+Pentester -- UC_SecOverview
+Pentester -- UC_ManageVuln
+Pentester -- UC_ExportReport
+SecLead -- UC_VerifyFix
+SecLead -- UC_RiskException
+SecLead -- UC_SecGates
+
+UC_SecGates -- Gitea
+UC_UploadPoc -- MinIO
+UC_ExportReport -- MinIO
+
+UC_ManageVuln ..> UC_CalcCvss : <<include>>
+UC_UploadPoc ..> UC_ManageVuln : <<extend>>
+UC_RiskException ..> UC_ManageVuln : <<extend>>
+@enduml

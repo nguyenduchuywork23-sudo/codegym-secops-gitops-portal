@@ -1,0 +1,46 @@
+@startuml
+skinparam dpi 220
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam roundcorner 4
+skinparam defaultFontName "DejaVu Sans"
+skinparam defaultFontSize 12
+skinparam packageStyle rectangle
+skinparam classAttributeIconSize 0
+skinparam sequenceMessageAlign center
+skinparam responseMessageBelowArrow true
+skinparam maxMessageSize 180
+
+left to right direction
+
+actor "Trưởng khối Hạ tầng & SRE\n(INFRA_LEAD)" as InfraLead
+actor "Quản trị viên Hệ thống\n(SUPER_ADMIN)" as Admin
+actor "Gitea GitOps Repo\n(infra-sre)" as Gitea <<System>>
+actor "MinIO / Redis /\nRunner Telemetry" as InfraRuntime <<System>>
+
+Admin --|> InfraLead
+
+rectangle "Hệ thống Enterprise SEC-OPS, GitOps & GRC Portal" {
+  usecase "Quản lý Danh mục Hệ thống Đích\n(Managed Systems SYNCED / OUT_OF_SYNC)" as UC_Systems
+  usecase "Duyệt Kho Cấu hình GitOps\n(Kubernetes, Docker, Firewall YAML)" as UC_GitopsRepos
+  usecase "Gửi Yêu cầu Phê duyệt Triển khai\n(Trigger DEPLOYMENT Approval)" as UC_ReqDeploy
+  usecase "Thực thi Đồng bộ Production CD\n(Execute Gated CD Sync)" as UC_ExecSync
+  usecase "Kiểm tra Khóa Phê duyệt Kép\n(DEPLOYMENT Approved + QA Sign-off + SecGate)" as UC_VerifyGates
+  usecase "Khôi phục Phiên bản Tức thời\n(1-Click Rollback về Commit trước)" as UC_Rollback
+  usecase "Giám sát Hạn ngạch MinIO, Hàng đợi Redis &\nSức khỏe CI Runner" as UC_Resources
+}
+
+InfraLead -- UC_Systems
+InfraLead -- UC_GitopsRepos
+InfraLead -- UC_ReqDeploy
+InfraLead -- UC_ExecSync
+InfraLead -- UC_Resources
+
+UC_Systems -- Gitea
+UC_GitopsRepos -- Gitea
+UC_ExecSync -- Gitea
+UC_Resources -- InfraRuntime
+
+UC_ExecSync ..> UC_VerifyGates : <<include>>
+UC_Rollback ..> UC_ExecSync : <<extend>>
+@enduml

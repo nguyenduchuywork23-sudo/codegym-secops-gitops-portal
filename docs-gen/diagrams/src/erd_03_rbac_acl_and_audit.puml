@@ -1,0 +1,146 @@
+@startuml
+skinparam dpi 220
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam roundcorner 4
+skinparam defaultFontName "DejaVu Sans"
+skinparam defaultFontSize 12
+skinparam linetype ortho
+skinparam packageStyle rectangle
+skinparam classAttributeIconSize 0
+skinparam sequenceMessageAlign center
+skinparam responseMessageBelowArrow true
+skinparam maxMessageSize 180
+set namespaceSeparator none
+hide circle
+skinparam nodesep 65
+skinparam ranksep 65
+skinparam padding 4
+skinparam packageTitleAlignment left
+left to right direction
+
+skinparam entity {
+  BackgroundColor #FFFFFF
+  HeaderBackgroundColor #F1F5F9
+  BorderColor #0F172A
+  FontColor #0F172A
+  ArrowColor #1E293B
+}
+skinparam package {
+  BorderColor #334155
+  BackgroundColor #F8FAFC
+  FontColor #0F172A
+}
+
+package "Tham chiếu Khóa chính (Core IAM PK)" as PkgIamRef {
+  entity "users" as User {
+    * id : uuid <<PK>>
+    --
+    * email : varchar / text <<UK>>
+      primary_department_id : uuid <<FK>>
+  }
+  entity "departments" as Department {
+    * id : uuid <<PK>>
+    --
+    * code : varchar / text <<UK>>
+    * slug : varchar / text <<UK>>
+  }
+}
+
+package "Ma trận Phân quyền Động (Dynamic RBAC)" as PkgRbac {
+  entity "roles" as Role {
+    * id : uuid <<PK>>
+    --
+    * name : varchar / text <<UK>>
+    * display_name : varchar / text
+      description : varchar / text
+      default_department_code : varchar / text
+    * is_system : boolean
+    * is_privileged : boolean
+    * created_at : timestamptz
+    * updated_at : timestamptz
+      deleted_at : timestamptz
+  }
+  entity "permissions" as Permission {
+    * id : uuid <<PK>>
+    --
+    * code : varchar / text <<UK>>
+    * module : varchar / text
+    * action : varchar / text
+      description : varchar / text
+    * created_at : timestamptz
+    * updated_at : timestamptz
+      deleted_at : timestamptz
+  }
+  entity "role_permissions" as RolePermission {
+    * id : uuid <<PK>>
+    --
+    * role_id : uuid <<FK>>
+    * permission_id : uuid <<FK>>
+    * created_at : timestamptz
+    * updated_at : timestamptz
+      deleted_at : timestamptz
+  }
+  entity "user_roles" as UserRole {
+    * id : uuid <<PK>>
+    --
+    * user_id : uuid <<FK>>
+    * role_id : uuid <<FK>>
+      department_id : uuid <<FK>>
+      assigned_by_id : uuid <<FK>>
+    * created_at : timestamptz
+    * updated_at : timestamptz
+      deleted_at : timestamptz
+  }
+}
+
+package "Kiểm soát Bản ghi & Nhật ký Kiểm toán (ACL & Audit)" as PkgAclAudit {
+  entity "resource_acls" as ResourceAcl {
+    * id : uuid <<PK>>
+    --
+    * user_id : uuid <<FK>>
+      department_id : uuid <<FK>>
+      granted_by_id : uuid <<FK>>
+    * resource_type : varchar / text
+    * resource_id : varchar(64)
+    * access_level : enum(AccessLevel)
+      expires_at : timestamptz
+    * created_at : timestamptz
+    * updated_at : timestamptz
+      deleted_at : timestamptz
+  }
+  entity "audit_logs" as AuditLog {
+    * id : uuid <<PK>>
+    --
+      actor_id : uuid <<FK>>
+      department_id : uuid <<FK>>
+      ip_address : varchar / text
+      user_agent : varchar / text
+      method : varchar / text
+      path : varchar / text
+    * action : varchar / text
+    * entity_type : varchar / text
+      entity_id : varchar(64)
+      status_code : int4
+      old_data : jsonb
+      new_data : jsonb
+    * created_at : timestamptz
+    * updated_at : timestamptz
+      deleted_at : timestamptz
+  }
+}
+
+Role ||--|{ RolePermission
+Permission ||--|{ RolePermission
+Role ||--o{ UserRole
+User ||--o{ UserRole
+Department |o--o{ UserRole
+User ||--o{ ResourceAcl
+Department |o--o{ ResourceAcl
+User |o--o{ AuditLog
+Department |o--o{ AuditLog
+Department -[hidden]-> Role
+Department -[hidden]-> Permission
+RolePermission -[hidden]-> AuditLog
+UserRole -[hidden]-> ResourceAcl
+@enduml

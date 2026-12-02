@@ -1,0 +1,210 @@
+@startuml
+skinparam dpi 220
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam roundcorner 4
+skinparam defaultFontName "DejaVu Sans"
+skinparam defaultFontSize 12
+skinparam linetype ortho
+skinparam packageStyle rectangle
+skinparam classAttributeIconSize 0
+skinparam sequenceMessageAlign center
+skinparam responseMessageBelowArrow true
+skinparam maxMessageSize 180
+set namespaceSeparator none
+hide circle
+skinparam nodesep 72
+skinparam ranksep 65
+skinparam padding 4
+skinparam packageTitleAlignment left
+left to right direction
+
+skinparam entity {
+  BackgroundColor #FFFFFF
+  HeaderBackgroundColor #F1F5F9
+  BorderColor #0F172A
+  FontColor #0F172A
+  ArrowColor #1E293B
+}
+skinparam package {
+  BorderColor #334155
+  BackgroundColor #F8FAFC
+  FontColor #0F172A
+}
+
+package "Kho mã Gitea, Pull Request & Đường ống CI (ENG-PROD)" as PkgGitCi {
+  entity "git_repositories" as GitRepository {
+    * id : uuid <<PK>>
+    --
+    * department_id : uuid <<FK>>
+    * created_by_id : uuid <<FK>>
+      gitea_repo_id : int4 <<UK>>
+    * full_name : varchar / text <<UK>>
+    * org_name : varchar / text
+    * name : varchar / text
+    * slug : varchar / text
+      description : varchar / text
+    * repo_kind : enum(GitRepoKind)
+      primary_language : varchar / text
+      language_stats : jsonb
+    * default_branch : varchar / text
+    * visibility : varchar / text
+      clone_http_url : varchar / text
+      clone_ssh_url : varchar / text
+      web_url : varchar / text
+      latest_commit_sha : varchar / text
+      latest_commit_msg : varchar / text
+    * latest_build_status : enum(PipelineStatus)
+    * is_archived : boolean
+      webhook_id : int4
+      webhook_secret : varchar / text
+    * created_at : timestamptz
+    * updated_at : timestamptz
+      deleted_at : timestamptz
+  }
+  entity "git_pull_requests" as GitPullRequest {
+    * id : uuid <<PK>>
+    --
+    * repo_id : uuid <<FK>>
+    * author_id : uuid <<FK>>
+      merged_by_id : uuid <<FK>>
+    * gitea_pr_number : int4
+      gitea_pr_id : int4
+    * title : varchar / text
+      description : varchar / text
+    * source_branch : varchar / text
+    * target_branch : varchar / text
+    * head_commit_sha : varchar / text
+      base_commit_sha : varchar / text
+    * status : enum(PullRequestStatus)
+    * security_gate_status : enum(GateStatus)
+    * ci_status : enum(PipelineStatus)
+    * approvals_count : int4
+    * is_mergeable : boolean
+      diff_stats : jsonb
+      merged_at : timestamptz
+      closed_at : timestamptz
+    * created_at : timestamptz
+    * updated_at : timestamptz
+      deleted_at : timestamptz
+  }
+  entity "git_pr_reviews" as GitPrReview {
+    * id : uuid <<PK>>
+    --
+    * pull_request_id : uuid <<FK>>
+    * reviewer_id : uuid <<FK>>
+    * state : enum(PrReviewState)
+    * body : varchar / text
+      commit_sha : varchar / text
+      file_path : varchar / text
+      line_number : int4
+    * created_at : timestamptz
+    * updated_at : timestamptz
+      deleted_at : timestamptz
+  }
+  entity "cicd_pipelines" as CiCdPipeline {
+    * id : uuid <<PK>>
+    --
+    * repo_id : uuid <<FK>>
+      pull_request_id : uuid <<FK>>
+    * department_id : uuid <<FK>>
+      artifact_file_id : uuid <<FK>>
+      triggered_by_id : uuid <<FK>>
+    * code : varchar / text <<UK>>
+    * trigger_event : enum(PipelineTrigger)
+    * branch : varchar / text
+    * commit_sha : varchar / text
+      commit_message : varchar / text
+    * status : enum(PipelineStatus)
+    * stages : jsonb
+      logs_text : varchar / text
+    * security_findings_count : int4
+      duration_seconds : int4
+      started_at : timestamptz
+      finished_at : timestamptz
+    * created_at : timestamptz
+    * updated_at : timestamptz
+      deleted_at : timestamptz
+  }
+}
+
+package "Security Gate & Hệ thống Đích GitOps CD (CYBER-SEC / INFRA-SRE)" as PkgInfraCd {
+  entity "security_gate_policies" as SecurityGatePolicy {
+    * id : uuid <<PK>>
+    --
+      department_id : uuid <<FK>>
+      rule_repo_id : uuid <<FK>>
+    * created_by_id : uuid <<FK>>
+    * code : varchar / text <<UK>>
+    * name : varchar / text
+      description : varchar / text
+    * max_critical_vulns : int4
+    * max_high_vulns : int4
+    * block_pr_merge : boolean
+    * block_prod_deploy : boolean
+    * require_sast_pass : boolean
+    * is_active : boolean
+    * created_at : timestamptz
+    * updated_at : timestamptz
+      deleted_at : timestamptz
+  }
+  entity "managed_systems" as ManagedSystem {
+    * id : uuid <<PK>>
+    --
+    * department_id : uuid <<FK>>
+    * governing_repo_id : uuid <<FK>>
+      gitops_repo_id : uuid <<FK>>
+    * owner_id : uuid <<FK>>
+    * code : varchar / text <<UK>>
+    * name : varchar / text
+      description : varchar / text
+    * environment : enum(DeployEnvironment)
+    * target_branch : varchar / text
+    * desired_commit_sha : varchar / text
+    * live_commit_sha : varchar / text
+    * sync_status : enum(SystemSyncStatus)
+    * health_status : enum(SystemHealthStatus)
+      endpoint_url : varchar / text
+      last_synced_at : timestamptz
+      resource_metrics : jsonb
+    * created_at : timestamptz
+    * updated_at : timestamptz
+      deleted_at : timestamptz
+  }
+  entity "system_deployments" as SystemDeployment {
+    * id : uuid <<PK>>
+    --
+    * system_id : uuid <<FK>>
+      pipeline_id : uuid <<FK>>
+      release_train_id : uuid <<FK>>
+      qa_sign_off_id : uuid <<FK>>
+      approval_request_id : uuid <<FK>>
+    * deployed_by_id : uuid <<FK>>
+    * code : varchar / text <<UK>>
+    * environment : enum(DeployEnvironment)
+      version_tag : varchar / text
+    * commit_sha : varchar / text
+      previous_commit_sha : varchar / text
+    * status : enum(DeploymentStatus)
+    * is_rollback : boolean
+      rollback_of_id : varchar(64)
+      notes : varchar / text
+      deployed_at : timestamptz
+    * created_at : timestamptz
+    * updated_at : timestamptz
+      deleted_at : timestamptz
+  }
+}
+
+GitRepository ||--o{ GitPullRequest
+GitPullRequest ||--|{ GitPrReview
+GitRepository ||--o{ CiCdPipeline
+GitPullRequest |o--o{ CiCdPipeline
+GitRepository |o--o{ SecurityGatePolicy : "rule_repo"
+GitRepository ||--o{ ManagedSystem : "governing"
+GitRepository |o--o{ ManagedSystem : "gitops"
+ManagedSystem ||--o{ SystemDeployment
+CiCdPipeline |o--o{ SystemDeployment
+GitPrReview -[hidden]-> SecurityGatePolicy
+CiCdPipeline -[hidden]-> ManagedSystem
+@enduml

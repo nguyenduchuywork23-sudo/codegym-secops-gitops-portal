@@ -1,0 +1,97 @@
+# ==============================================================================
+# 1. Dependencies & Package Manager Caches
+# ==============================================================================
+node_modules/
+.npm/
+.pnpm-store/
+.yarn/
+.pnp
+.pnp.*
+
+# ==============================================================================
+# 2. Build, Compiler & Framework Outputs
+# ==============================================================================
+dist/
+.next/
+/out/
+apps/*/out/
+build/
+.turbo/
+*.tsbuildinfo
+apps/web/next-env.d.ts
+
+# Keep verified UML 2.5 PNG diagrams tracked inside docs-gen
+!docs-gen/diagrams/out/
+!docs-gen/diagrams/out/*.png
+
+# ==============================================================================
+# 3. Environment Secrets & Keys (Keep .env.example Only)
+# ==============================================================================
+.env
+.env.*
+!.env.example
+apps/**/.env
+apps/**/.env.*
+!apps/**/.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+
+# ==============================================================================
+# 4. Test Reports, Coverage & Playwright Temp Artifacts
+# ==============================================================================
+coverage/
+.nyc_output/
+test-results/
+playwright-report/
+blob-report/
+playwright/.cache/
+
+# ==============================================================================
+# 5. Python Virtual Environments & Bytecode Caches (docs-gen)
+# ==============================================================================
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# ==============================================================================
+# 6. Local Docker Volume Directories (if mounted locally)
+# ==============================================================================
+docker-data/
+postgres-data/
+redis-data/
+minio-data/
+gitea-data/
+
+# ==============================================================================
+# 7. Logs, Temp Backups, Office Lock Files, OS & Editor State
+# ==============================================================================
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+~$*.docx
+~$*.xlsx
+~$*.pptx
+*.tmp
+*.bak
+*.old
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+Desktop.ini
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.gemini/
+.claude/
+.cursor/

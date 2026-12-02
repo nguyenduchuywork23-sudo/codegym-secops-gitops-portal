@@ -1,0 +1,54 @@
+@startuml
+skinparam dpi 220
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam roundcorner 4
+skinparam defaultFontName "DejaVu Sans"
+skinparam defaultFontSize 12
+skinparam packageStyle rectangle
+skinparam classAttributeIconSize 0
+skinparam sequenceMessageAlign center
+skinparam responseMessageBelowArrow true
+skinparam maxMessageSize 180
+
+left to right direction
+
+actor "Trưởng khối Nhân sự\n(HR / PEOPLE-OPS)" as HrLead
+actor "Quản trị viên Tập đoàn\n(ADMIN)" as Admin
+actor "Google Calendar API" as GCal <<System>>
+actor "Gitea Git Engine\n(people-ops)" as Gitea <<System>>
+actor "MinIO S3 Storage\n(ats-cvs / dms-files)" as MinIO <<System>>
+
+Admin --|> HrLead
+
+rectangle "Hệ thống Enterprise SEC-OPS, GitOps & GRC Portal" {
+  usecase "Quản lý Yêu cầu Định biên Nhân sự &\nPhê duyệt Ngân sách (Requisitions)" as UC_Requisitions
+  usecase "Xuất bản Tin tuyển dụng ATS 1-Click\ntừ Định biên Đã duyệt" as UC_PublishJob
+  usecase "Điều phối Bảng Kanban 7 Cột &\nHồ sơ Ứng viên ATS" as UC_Kanban
+  usecase "Lên lịch Phỏng vấn Đồng bộ Lịch &\nChấm điểm Scorecard" as UC_Interview
+  usecase "Tạo Đề nghị Lương thưởng &\nKích hoạt Duyệt Đa hình OFFER" as UC_CreateOffer
+  usecase "Thực thi Onboarding Nguyên tử\n(Tạo User + Role + Department + Gitea + DMS)" as UC_Onboard
+  usecase "Cấp Tài khoản Gitea & Quyền Tổ chức\ntheo Phòng ban Đích" as UC_GrantGitea
+  usecase "Quản trị Cây Thư mục DMS, Phiên bản v1.0/v2.0 &\nChia sẻ ResourceACL" as UC_Dms
+  usecase "Trình ký Phê duyệt Ban hành Tài liệu\n(DOCUMENT Workflow)" as UC_PublishDoc
+  usecase "Đồng bộ Sổ tay Nhân sự từ Gitea\n(people-ops/employee-handbook)" as UC_SyncHandbook
+}
+
+HrLead -- UC_Requisitions
+HrLead -- UC_Kanban
+HrLead -- UC_Interview
+HrLead -- UC_CreateOffer
+HrLead -- UC_Onboard
+HrLead -- UC_Dms
+HrLead -- UC_SyncHandbook
+
+UC_Interview -- GCal
+UC_GrantGitea -- Gitea
+UC_SyncHandbook -- Gitea
+UC_Onboard -- MinIO
+UC_Dms -- MinIO
+
+UC_PublishJob ..> UC_Requisitions : <<extend>>
+UC_PublishDoc ..> UC_Dms : <<extend>>
+UC_Onboard ..> UC_GrantGitea : <<include>>
+@enduml

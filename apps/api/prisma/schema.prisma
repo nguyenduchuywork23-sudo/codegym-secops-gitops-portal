@@ -1,0 +1,1663 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ============================================================================
+// ENUMS (ENTERPRISE 6-DEPARTMENT SEC-OPS, GITOPS & GRC PORTAL)
+// ============================================================================
+
+enum DepartmentMemberRole {
+  HEAD
+  LEAD
+  MEMBER
+  AUDITOR
+  GUEST
+}
+
+enum NotificationType {
+  SLA_BREACH
+  PR_MENTION
+  APPROVAL_PENDING
+  APPROVAL_DECIDED
+  PIPELINE_FAILED
+  DEPLOYMENT_STATUS
+  ONBOARDING
+  SYSTEM
+}
+
+enum AccessLevel {
+  READ
+  WRITE
+  ADMIN
+}
+
+enum ApprovalEntityType {
+  OFFER
+  DOCUMENT
+  VULN_EXCEPTION
+  DEPLOYMENT
+}
+
+enum ApprovalStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  CANCELLED
+}
+
+enum ApprovalAction {
+  SUBMIT
+  APPROVE
+  REJECT
+  CANCEL
+}
+
+enum GitRepoKind {
+  APPLICATION
+  INFRA_GITOPS
+  SECURITY_RULES
+  QA_AUTOMATION
+  CORP_DOCS
+}
+
+enum PullRequestStatus {
+  OPEN
+  MERGED
+  CLOSED
+  DRAFT
+}
+
+enum PrReviewState {
+  APPROVED
+  CHANGES_REQUESTED
+  COMMENTED
+}
+
+enum GateStatus {
+  PENDING
+  PASSED
+  BLOCKED
+}
+
+enum PipelineTrigger {
+  PUSH
+  PULL_REQUEST
+  MANUAL
+  ROLLBACK
+  SCHEDULE
+}
+
+enum PipelineStatus {
+  PENDING
+  QUEUED
+  RUNNING
+  LINT_BUILD
+  UNIT_TEST
+  SECURITY_SCAN
+  AWAITING_APPROVAL
+  DEPLOYING
+  SUCCESS
+  FAILED
+  BLOCKED_GATE
+  CANCELLED
+  ROLLED_BACK
+}
+
+enum DeployEnvironment {
+  DEV
+  STAGING
+  UAT
+  PRODUCTION
+}
+
+enum SystemSyncStatus {
+  SYNCED
+  OUT_OF_SYNC
+  SYNCING
+  DEGRADED
+  ROLLING_BACK
+}
+
+enum SystemHealthStatus {
+  HEALTHY
+  WARNING
+  CRITICAL
+  OFFLINE
+}
+
+enum DeploymentStatus {
+  PENDING_APPROVAL
+  READY
+  IN_PROGRESS
+  SUCCEEDED
+  FAILED
+  ROLLED_BACK
+}
+
+enum ReleaseTrainStatus {
+  PLANNED
+  FROZEN
+  TESTING
+  READY_FOR_DEPLOY
+  RELEASED
+  ABORTED
+}
+
+enum TestSuiteType {
+  UNIT
+  INTEGRATION
+  E2E_PLAYWRIGHT
+  SECURITY_DAST
+  PERFORMANCE
+}
+
+enum TestRunStatus {
+  RUNNING
+  PASSED
+  FAILED
+  FLAKY
+  ABORTED
+}
+
+enum QaDefectStatus {
+  OPEN
+  TRIAGED
+  IN_PROGRESS
+  FIXED_IN_PR
+  VERIFIED
+  WONT_FIX
+}
+
+enum QaSignOffStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  REVOKED
+}
+
+enum RequisitionStatus {
+  DRAFT
+  OPEN
+  APPROVED
+  ON_HOLD
+  FILLED
+  CANCELLED
+}
+
+enum EmploymentType {
+  FULL_TIME
+  PART_TIME
+  CONTRACT
+  INTERNSHIP
+}
+
+enum JobStatus {
+  DRAFT
+  OPEN
+  PAUSED
+  CLOSED
+}
+
+enum CandidateStage {
+  APPLIED
+  SCREENING
+  INTERVIEW
+  OFFER_PENDING
+  OFFERED
+  OFFER
+  HIRED
+  REJECTED
+}
+
+enum InterviewStatus {
+  SCHEDULED
+  COMPLETED
+  CANCELLED
+  NO_SHOW
+}
+
+enum CalendarSyncStatus {
+  PENDING
+  SYNCED
+  MOCK_SYNCED
+  FAILED
+}
+
+enum HireRecommendation {
+  STRONG_HIRE
+  HIRE
+  NO_HIRE
+  STRONG_NO_HIRE
+}
+
+enum OfferStatus {
+  DRAFT
+  PENDING_APPROVAL
+  APPROVED
+  REJECTED
+  SENT
+  ACCEPTED
+  DECLINED
+}
+
+enum VulnProjectStatus {
+  PLANNING
+  ACTIVE
+  RETESTING
+  COMPLETED
+  ARCHIVED
+}
+
+enum VulnProjectRole {
+  LEAD
+  PENTESTER
+  DEVELOPER
+  VIEWER
+}
+
+enum VulnSeverity {
+  CRITICAL
+  HIGH
+  MEDIUM
+  LOW
+  INFO
+}
+
+enum VulnStatus {
+  DRAFT
+  OPEN
+  IN_PROGRESS
+  READY_FOR_RETEST
+  CLOSED
+  RISK_ACCEPTED
+}
+
+enum DocumentCategory {
+  POLICY
+  REPORT
+  CONTRACT
+  NDA
+  CV
+  SOP
+  HANDBOOK
+  OTHER
+}
+
+enum DocumentStatus {
+  DRAFT
+  PENDING_APPROVAL
+  PUBLISHED
+  REJECTED
+  ARCHIVED
+}
+
+// ============================================================================
+// 1. CORPORATE 6-DEPARTMENT DIRECTORY & CORE IAM
+// ============================================================================
+
+model Department {
+  id            String    @id @default(uuid())
+  code          String    @unique
+  name          String
+  slug          String    @unique
+  workspacePath String    @map("workspace_path")
+  giteaOrgName  String    @unique @map("gitea_org_name")
+  giteaOrgId    Int?      @map("gitea_org_id")
+  description   String?
+  headUserId    String?   @map("head_user_id")
+  isActive      Boolean   @default(true) @map("is_active")
+  createdAt     DateTime  @default(now()) @map("created_at")
+  updatedAt     DateTime  @updatedAt @map("updated_at")
+  deletedAt     DateTime? @map("deleted_at")
+
+  headUser           User?                @relation("DepartmentHead", fields: [headUserId], references: [id], onDelete: SetNull)
+  primaryUsers       User[]               @relation("UserPrimaryDepartment")
+  members            DepartmentMember[]
+  userRoles          UserRole[]
+  resourceAcls       ResourceAcl[]
+  approvalWorkflows  ApprovalWorkflow[]
+  approvalRequests   ApprovalRequest[]
+  storedFiles        StoredFile[]
+  auditLogs          AuditLog[]
+  notifications      Notification[]
+  gitRepositories    GitRepository[]
+  cicdPipelines      CiCdPipeline[]
+  securityGates      SecurityGatePolicy[]
+  managedSystems     ManagedSystem[]
+  releaseTrains      ReleaseTrain[]
+  jobRequisitions    JobRequisition[]
+  atsJobs            AtsJob[]
+  targetCandidates   AtsCandidate[]       @relation("CandidateTargetDepartment")
+  targetOffers       AtsOffer[]           @relation("OfferTargetDepartment")
+  vulnProjects       VulnProject[]
+  dmsFolders         DmsFolder[]
+  dmsDocuments       DmsDocument[]
+
+  @@index([code])
+  @@index([deletedAt])
+  @@map("departments")
+}
+
+model DepartmentMember {
+  id           String               @id @default(uuid())
+  departmentId String               @map("department_id")
+  userId       String               @map("user_id")
+  memberRole   DepartmentMemberRole @default(MEMBER) @map("member_role")
+  isPrimary    Boolean              @default(false) @map("is_primary")
+  title        String?
+  joinedAt     DateTime             @default(now()) @map("joined_at")
+  createdAt    DateTime             @default(now()) @map("created_at")
+  updatedAt    DateTime             @updatedAt @map("updated_at")
+  deletedAt    DateTime?            @map("deleted_at")
+
+  department Department @relation(fields: [departmentId], references: [id], onDelete: Cascade)
+  user       User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([departmentId, userId])
+  @@index([userId])
+  @@map("department_members")
+}
+
+model User {
+  id                  String    @id @default(uuid())
+  employeeCode        String?   @unique @map("employee_code")
+  email               String    @unique
+  passwordHash        String?   @map("password_hash")
+  fullName            String    @map("full_name")
+  avatarUrl           String?   @map("avatar_url")
+  department          String?
+  primaryDepartmentId String?   @map("primary_department_id")
+  jobTitle            String?   @map("job_title")
+  giteaUsername       String?   @unique @map("gitea_username")
+  giteaUserId         Int?      @map("gitea_user_id")
+  isActive            Boolean   @default(true) @map("is_active")
+  emailVerified       Boolean   @default(false) @map("email_verified")
+  googleId            String?   @unique @map("google_id")
+  githubId            String?   @unique @map("github_id")
+  totpSecret          String?   @map("totp_secret")
+  totpEnabled         Boolean   @default(false) @map("totp_enabled")
+  totpBackupCodes     Json?     @map("totp_backup_codes")
+  lastLoginAt         DateTime? @map("last_login_at")
+  createdAt           DateTime  @default(now()) @map("created_at")
+  updatedAt           DateTime  @updatedAt @map("updated_at")
+  deletedAt           DateTime? @map("deleted_at")
+
+  // Department & IAM Relations
+  primaryDepartment   Department?           @relation("UserPrimaryDepartment", fields: [primaryDepartmentId], references: [id], onDelete: SetNull)
+  headedDepartments   Department[]          @relation("DepartmentHead")
+  departmentMembers   DepartmentMember[]
+  sessions            Session[]
+  personalTokens      PersonalAccessToken[]
+  notifications       Notification[]
+  userRoles           UserRole[]            @relation("UserHasRoles")
+  assignedRoles       UserRole[]            @relation("RoleAssignedBy")
+  resourceAcls        ResourceAcl[]         @relation("AclTargetUser")
+  grantedAcls         ResourceAcl[]         @relation("AclGrantedBy")
+  auditLogs           AuditLog[]
+
+  // Approval Relations
+  approvalSteps       ApprovalStep[]        @relation("StepApproverUser")
+  approvalRequests    ApprovalRequest[]
+  approvalLogs        ApprovalLog[]
+
+  // Storage Relations
+  uploadedFiles       StoredFile[]
+  uploadedVersions    FileVersion[]
+
+  // GitOps, CI/CD & Infra Relations
+  createdRepos        GitRepository[]       @relation("RepoCreator")
+  authoredPrs         GitPullRequest[]      @relation("PrAuthor")
+  mergedPrs           GitPullRequest[]      @relation("PrMerger")
+  prReviews           GitPrReview[]
+  triggeredPipelines  CiCdPipeline[]
+  createdGatePolicies SecurityGatePolicy[]
+  ownedSystems        ManagedSystem[]       @relation("SystemOwner")
+  executedDeployments SystemDeployment[]    @relation("DeploymentExecutor")
+
+  // QA Relations
+  managedReleases     ReleaseTrain[]        @relation("ReleaseManager")
+  triggeredTestRuns   TestSuiteRun[]        @relation("TestRunTriggerUser")
+  reportedDefects     QaDefect[]            @relation("DefectReporter")
+  assignedDefects     QaDefect[]            @relation("DefectAssignee")
+  qaSignOffs          QaSignOff[]           @relation("QaSigner")
+
+  // ATS Relations
+  requestedReqs       JobRequisition[]      @relation("RequisitionRequester")
+  approvedReqs        JobRequisition[]      @relation("RequisitionApprover")
+  managedJobs         AtsJob[]              @relation("JobHiringManager")
+  createdJobs         AtsJob[]              @relation("JobCreator")
+  recruitedCandidates AtsCandidate[]        @relation("CandidateRecruiter")
+  onboardedFrom       AtsCandidate?         @relation("OnboardedCandidateUser")
+  interviewsConducted AtsInterview[]
+  scorecardsSubmitted AtsScorecard[]
+  createdOffers       AtsOffer[]
+
+  // Vuln Tracker Relations
+  ledProjects         VulnProject[]         @relation("ProjectLead")
+  createdProjects     VulnProject[]         @relation("ProjectCreator")
+  projectMemberships  VulnProjectMember[]   @relation("ProjectMemberUser")
+  addedProjectMembers VulnProjectMember[]   @relation("ProjectMemberAddedBy")
+  reportedVulns       Vulnerability[]       @relation("VulnReporter")
+  assignedVulns       Vulnerability[]       @relation("VulnAssignee")
+  verifiedVulns       Vulnerability[]       @relation("VulnVerifier")
+  uploadedPocs        VulnerabilityPoc[]
+  vulnComments        VulnerabilityComment[]
+
+  // DMS Relations
+  createdFolders      DmsFolder[]
+  ownedDocuments      DmsDocument[]
+  uploadedDocVersions DmsDocumentVersion[]
+
+  @@index([email])
+  @@index([primaryDepartmentId])
+  @@index([deletedAt])
+  @@map("users")
+}
+
+model Session {
+  id               String    @id @default(uuid())
+  userId           String    @map("user_id")
+  refreshTokenHash String    @map("refresh_token_hash")
+  familyId         String    @map("family_id")
+  userAgent        String?   @map("user_agent")
+  deviceName       String?   @map("device_name")
+  ipAddress        String?   @map("ip_address")
+  expiresAt        DateTime  @map("expires_at")
+  lastUsedAt       DateTime  @default(now()) @map("last_used_at")
+  revokedAt        DateTime? @map("revoked_at")
+  revokedReason    String?   @map("revoked_reason")
+  createdAt        DateTime  @default(now()) @map("created_at")
+  updatedAt        DateTime  @updatedAt @map("updated_at")
+  deletedAt        DateTime? @map("deleted_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([familyId])
+  @@index([expiresAt])
+  @@map("sessions")
+}
+
+model PersonalAccessToken {
+  id           String    @id @default(uuid())
+  userId       String    @map("user_id")
+  name         String
+  tokenPrefix  String    @map("token_prefix")
+  tokenHash    String    @unique @map("token_hash")
+  giteaTokenId Int?      @map("gitea_token_id")
+  scopes       String[]
+  lastUsedAt   DateTime? @map("last_used_at")
+  expiresAt    DateTime? @map("expires_at")
+  revokedAt    DateTime? @map("revoked_at")
+  createdAt    DateTime  @default(now()) @map("created_at")
+  updatedAt    DateTime  @updatedAt @map("updated_at")
+  deletedAt    DateTime? @map("deleted_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("personal_access_tokens")
+}
+
+model Notification {
+  id           String           @id @default(uuid())
+  userId       String           @map("user_id")
+  departmentId String?          @map("department_id")
+  type         NotificationType @default(SYSTEM)
+  severity     String           @default("INFO")
+  title        String
+  message      String
+  linkUrl      String?          @map("link_url")
+  entityType   String?          @map("entity_type")
+  entityId     String?          @map("entity_id")
+  isRead       Boolean          @default(false) @map("is_read")
+  readAt       DateTime?        @map("read_at")
+  createdAt    DateTime         @default(now()) @map("created_at")
+  updatedAt    DateTime         @updatedAt @map("updated_at")
+  deletedAt    DateTime?        @map("deleted_at")
+
+  user       User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  department Department? @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+
+  @@index([userId, isRead])
+  @@index([departmentId])
+  @@map("notifications")
+}
+
+// ============================================================================
+// 2. DYNAMIC RBAC, DEPARTMENT SCOPE & RESOURCE ACL
+// ============================================================================
+
+model Role {
+  id                    String    @id @default(uuid())
+  name                  String    @unique
+  displayName           String    @map("display_name")
+  description           String?
+  defaultDepartmentCode String?   @map("default_department_code")
+  isSystem              Boolean   @default(false) @map("is_system")
+  isPrivileged          Boolean   @default(false) @map("is_privileged")
+  createdAt             DateTime  @default(now()) @map("created_at")
+  updatedAt             DateTime  @updatedAt @map("updated_at")
+  deletedAt             DateTime? @map("deleted_at")
+
+  rolePermissions RolePermission[]
+  userRoles       UserRole[]
+  requisitions    JobRequisition[]
+  offeredInOffers AtsOffer[]
+
+  @@map("roles")
+}
+
+model Permission {
+  id          String    @id @default(uuid())
+  code        String    @unique
+  module      String
+  action      String
+  description String?
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedAt   DateTime  @updatedAt @map("updated_at")
+  deletedAt   DateTime? @map("deleted_at")
+
+  rolePermissions RolePermission[]
+
+  @@unique([module, action])
+  @@map("permissions")
+}
+
+model RolePermission {
+  id           String    @id @default(uuid())
+  roleId       String    @map("role_id")
+  permissionId String    @map("permission_id")
+  createdAt    DateTime  @default(now()) @map("created_at")
+  updatedAt    DateTime  @updatedAt @map("updated_at")
+  deletedAt    DateTime? @map("deleted_at")
+
+  role       Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@unique([roleId, permissionId])
+  @@map("role_permissions")
+}
+
+model UserRole {
+  id           String    @id @default(uuid())
+  userId       String    @map("user_id")
+  roleId       String    @map("role_id")
+  departmentId String?   @map("department_id")
+  assignedById String?   @map("assigned_by_id")
+  createdAt    DateTime  @default(now()) @map("created_at")
+  updatedAt    DateTime  @updatedAt @map("updated_at")
+  deletedAt    DateTime? @map("deleted_at")
+
+  user       User        @relation("UserHasRoles", fields: [userId], references: [id], onDelete: Cascade)
+  role       Role        @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  department Department? @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+  assignedBy User?       @relation("RoleAssignedBy", fields: [assignedById], references: [id], onDelete: SetNull)
+
+  @@unique([userId, roleId])
+  @@index([userId])
+  @@index([departmentId])
+  @@map("user_roles")
+}
+
+model ResourceAcl {
+  id           String      @id @default(uuid())
+  resourceType String      @map("resource_type")
+  resourceId   String      @map("resource_id")
+  userId       String      @map("user_id")
+  departmentId String?     @map("department_id")
+  accessLevel  AccessLevel @default(READ) @map("access_level")
+  grantedById  String?     @map("granted_by_id")
+  expiresAt    DateTime?   @map("expires_at")
+  createdAt    DateTime    @default(now()) @map("created_at")
+  updatedAt    DateTime    @updatedAt @map("updated_at")
+  deletedAt    DateTime?   @map("deleted_at")
+
+  user       User        @relation("AclTargetUser", fields: [userId], references: [id], onDelete: Cascade)
+  department Department? @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+  grantedBy  User?       @relation("AclGrantedBy", fields: [grantedById], references: [id], onDelete: SetNull)
+
+  @@unique([resourceType, resourceId, userId])
+  @@index([resourceType, resourceId])
+  @@index([userId])
+  @@index([departmentId])
+  @@map("resource_acls")
+}
+
+// ============================================================================
+// 3. POLYMORPHIC APPROVAL ENGINE (OFFER | DOCUMENT | VULN_EXCEPTION | DEPLOYMENT)
+// ============================================================================
+
+model ApprovalWorkflow {
+  id           String             @id @default(uuid())
+  code         String             @unique
+  name         String
+  entityType   ApprovalEntityType @map("entity_type")
+  departmentId String?            @map("department_id")
+  description  String?
+  isActive     Boolean            @default(true) @map("is_active")
+  steps        Json
+  createdAt    DateTime           @default(now()) @map("created_at")
+  updatedAt    DateTime           @updatedAt @map("updated_at")
+  deletedAt    DateTime?          @map("deleted_at")
+
+  department      Department?       @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+  stepDefinitions ApprovalStep[]
+  requests        ApprovalRequest[]
+
+  @@index([entityType, isActive])
+  @@map("approval_workflows")
+}
+
+model ApprovalStep {
+  id               String    @id @default(uuid())
+  workflowId       String    @map("workflow_id")
+  stepOrder        Int       @map("step_order")
+  name             String
+  requiredRole     String?   @map("required_role")
+  departmentCode   String?   @map("department_code")
+  approverUserId   String?   @map("approver_user_id")
+  requireQaSignOff Boolean   @default(false) @map("require_qa_sign_off")
+  minApprovals     Int       @default(1) @map("min_approvals")
+  createdAt        DateTime  @default(now()) @map("created_at")
+  updatedAt        DateTime  @updatedAt @map("updated_at")
+  deletedAt        DateTime? @map("deleted_at")
+
+  workflow     ApprovalWorkflow @relation(fields: [workflowId], references: [id], onDelete: Cascade)
+  approverUser User?            @relation("StepApproverUser", fields: [approverUserId], references: [id], onDelete: SetNull)
+
+  @@unique([workflowId, stepOrder])
+  @@index([workflowId])
+  @@map("approval_steps")
+}
+
+model ApprovalRequest {
+  id           String             @id @default(uuid())
+  workflowId   String             @map("workflow_id")
+  departmentId String?            @map("department_id")
+  entityType   ApprovalEntityType @map("entity_type")
+  entityId     String             @map("entity_id")
+  title        String?
+  summary      String?
+  currentStep  Int                @default(1) @map("current_step")
+  totalSteps   Int                @default(1) @map("total_steps")
+  status       ApprovalStatus     @default(PENDING)
+  requesterId  String             @map("requester_id")
+  context      Json?
+  decidedAt    DateTime?          @map("decided_at")
+  createdAt    DateTime           @default(now()) @map("created_at")
+  updatedAt    DateTime           @updatedAt @map("updated_at")
+  deletedAt    DateTime?          @map("deleted_at")
+
+  workflow   ApprovalWorkflow @relation(fields: [workflowId], references: [id])
+  department Department?      @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+  requester  User             @relation(fields: [requesterId], references: [id])
+  logs       ApprovalLog[]
+
+  // Reverse helper links to domain entities
+  atsOffers           AtsOffer[]
+  vulnExceptions      Vulnerability[]
+  dmsDocumentVersions DmsDocumentVersion[]
+  deployments         SystemDeployment[]
+
+  @@index([entityType, entityId])
+  @@index([status])
+  @@index([requesterId])
+  @@index([departmentId])
+  @@map("approval_requests")
+}
+
+model ApprovalLog {
+  id        String         @id @default(uuid())
+  requestId String         @map("request_id")
+  step      Int
+  actorId   String         @map("actor_id")
+  action    ApprovalAction
+  comment   String?
+  createdAt DateTime       @default(now()) @map("created_at")
+  updatedAt DateTime       @updatedAt @map("updated_at")
+  deletedAt DateTime?      @map("deleted_at")
+
+  request ApprovalRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  actor   User            @relation(fields: [actorId], references: [id])
+
+  @@index([requestId])
+  @@map("approval_logs")
+}
+
+// ============================================================================
+// 4. UNIFIED STORAGE & VERSIONING (MINIO S3)
+// ============================================================================
+
+model StoredFile {
+  id             String    @id @default(uuid())
+  departmentId   String?   @map("department_id")
+  originalName   String    @map("original_name")
+  mimeType       String    @map("mime_type")
+  bucket         String
+  currentVersion Int       @default(1) @map("current_version")
+  sizeBytes      Int       @default(0) @map("size_bytes")
+  uploadedById   String    @map("uploaded_by")
+  module         String?
+  entityType     String?   @map("entity_type")
+  entityId       String?   @map("entity_id")
+  createdAt      DateTime  @default(now()) @map("created_at")
+  updatedAt      DateTime  @updatedAt @map("updated_at")
+  deletedAt      DateTime? @map("deleted_at")
+
+  department Department?   @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+  uploadedBy User          @relation(fields: [uploadedById], references: [id])
+  versions   FileVersion[]
+
+  // Domain references
+  candidateResumes    AtsCandidate[]       @relation("CandidateResumeFile")
+  candidateNdas       AtsCandidate[]       @relation("CandidateNdaFile")
+  offerLetters        AtsOffer[]
+  vulnerabilityPocs   VulnerabilityPoc[]
+  dmsCurrentDocuments DmsDocument[]
+  dmsDocumentVersions DmsDocumentVersion[]
+  pipelineArtifacts   CiCdPipeline[]       @relation("PipelineArtifactFile")
+  testRunReports      TestSuiteRun[]       @relation("TestRunReportFile")
+  qaDefectEvidences   QaDefect[]           @relation("DefectEvidenceFile")
+
+  @@index([entityType, entityId])
+  @@index([departmentId])
+  @@map("files")
+}
+
+model FileVersion {
+  id            String    @id @default(uuid())
+  fileId        String    @map("file_id")
+  versionNumber Int       @map("version_number")
+  versionLabel  String    @default("v1.0") @map("version_label")
+  s3Key         String    @unique @map("s3_key")
+  checksum      String
+  sha256        String?
+  sizeBytes     Int       @default(0) @map("size_bytes")
+  mimeType      String    @map("mime_type")
+  uploadedById  String    @map("uploaded_by")
+  changeNote    String?   @map("change_note")
+  isUploaded    Boolean   @default(false) @map("is_uploaded")
+  createdAt     DateTime  @default(now()) @map("created_at")
+  updatedAt     DateTime  @updatedAt @map("updated_at")
+  deletedAt     DateTime? @map("deleted_at")
+
+  file                StoredFile           @relation(fields: [fileId], references: [id], onDelete: Cascade)
+  uploadedBy          User                 @relation(fields: [uploadedById], references: [id])
+  dmsDocumentVersions DmsDocumentVersion[]
+
+  @@unique([fileId, versionNumber])
+  @@index([fileId])
+  @@map("file_versions")
+}
+
+// ============================================================================
+// 5. GLOBAL IMMUTABLE AUDIT LOGS
+// ============================================================================
+
+model AuditLog {
+  id           String    @id @default(uuid())
+  actorId      String?   @map("actor_id")
+  departmentId String?   @map("department_id")
+  ip           String?   @map("ip_address")
+  userAgent    String?   @map("user_agent")
+  method       String?
+  path         String?
+  action       String
+  entityType   String    @map("entity_type")
+  entityId     String?   @map("entity_id")
+  statusCode   Int?      @map("status_code")
+  oldValue     Json?     @map("old_data")
+  newValue     Json?     @map("new_data")
+  createdAt    DateTime  @default(now()) @map("created_at")
+  updatedAt    DateTime  @updatedAt @map("updated_at")
+  deletedAt    DateTime? @map("deleted_at")
+
+  actor      User?       @relation(fields: [actorId], references: [id], onDelete: SetNull)
+  department Department? @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+
+  @@index([actorId])
+  @@index([departmentId])
+  @@index([entityType, entityId])
+  @@index([createdAt])
+  @@map("audit_logs")
+}
+
+// ============================================================================
+// 6. GITOPS, REPOSITORIES, PRS, CI/CD PIPELINES, GATES & MANAGED SYSTEMS
+// ============================================================================
+
+model GitRepository {
+  id                String         @id @default(uuid())
+  departmentId      String         @map("department_id")
+  giteaRepoId       Int?           @unique @map("gitea_repo_id")
+  orgName           String         @map("org_name")
+  name              String
+  fullName          String         @unique @map("full_name")
+  slug              String
+  description       String?
+  repoKind          GitRepoKind    @default(APPLICATION) @map("repo_kind")
+  primaryLanguage   String?        @map("primary_language")
+  languageStats     Json?          @map("language_stats")
+  defaultBranch     String         @default("main") @map("default_branch")
+  visibility        String         @default("private")
+  cloneHttpUrl      String?        @map("clone_http_url")
+  cloneSshUrl       String?        @map("clone_ssh_url")
+  webUrl            String?        @map("web_url")
+  latestCommitSha   String?        @map("latest_commit_sha")
+  latestCommitMsg   String?        @map("latest_commit_msg")
+  latestBuildStatus PipelineStatus @default(SUCCESS) @map("latest_build_status")
+  isArchived        Boolean        @default(false) @map("is_archived")
+  webhookId         Int?           @map("webhook_id")
+  webhookSecret     String?        @map("webhook_secret")
+  createdById       String         @map("created_by_id")
+  createdAt         DateTime       @default(now()) @map("created_at")
+  updatedAt         DateTime       @updatedAt @map("updated_at")
+  deletedAt         DateTime?      @map("deleted_at")
+
+  department        Department           @relation(fields: [departmentId], references: [id])
+  createdBy         User                 @relation("RepoCreator", fields: [createdById], references: [id])
+  pullRequests      GitPullRequest[]
+  pipelines         CiCdPipeline[]
+  governedSystems   ManagedSystem[]      @relation("GoverningRepo")
+  gitopsSystems     ManagedSystem[]      @relation("GitopsConfigRepo")
+  securityPolicies  SecurityGatePolicy[] @relation("RuleRepository")
+  releaseTrains     ReleaseTrain[]
+  testSuiteRuns     TestSuiteRun[]
+  qaDefects         QaDefect[]
+  vulnProjects      VulnProject[]
+  vulnerabilities   Vulnerability[]
+  syncedDmsFolders  DmsFolder[]          @relation("SyncedHandbookFolder")
+  syncedDmsDocs     DmsDocument[]        @relation("SyncedHandbookDocument")
+
+  @@unique([departmentId, name])
+  @@index([orgName])
+  @@index([repoKind])
+  @@map("git_repositories")
+}
+
+model GitPullRequest {
+  id                 String            @id @default(uuid())
+  repoId             String            @map("repo_id")
+  giteaPrNumber      Int               @map("gitea_pr_number")
+  giteaPrId          Int?              @map("gitea_pr_id")
+  title              String
+  description        String?
+  sourceBranch       String            @map("source_branch")
+  targetBranch       String            @default("main") @map("target_branch")
+  headCommitSha      String            @map("head_commit_sha")
+  baseCommitSha      String?           @map("base_commit_sha")
+  status             PullRequestStatus @default(OPEN)
+  securityGateStatus GateStatus        @default(PENDING) @map("security_gate_status")
+  ciStatus           PipelineStatus    @default(PENDING) @map("ci_status")
+  approvalsCount     Int               @default(0) @map("approvals_count")
+  isMergeable        Boolean           @default(true) @map("is_mergeable")
+  diffStats          Json?             @map("diff_stats")
+  authorId           String            @map("author_id")
+  mergedById         String?           @map("merged_by_id")
+  mergedAt           DateTime?         @map("merged_at")
+  closedAt           DateTime?         @map("closed_at")
+  createdAt          DateTime          @default(now()) @map("created_at")
+  updatedAt          DateTime          @updatedAt @map("updated_at")
+  deletedAt          DateTime?         @map("deleted_at")
+
+  repo            GitRepository   @relation(fields: [repoId], references: [id], onDelete: Cascade)
+  author          User            @relation("PrAuthor", fields: [authorId], references: [id])
+  mergedBy        User?           @relation("PrMerger", fields: [mergedById], references: [id], onDelete: SetNull)
+  reviews         GitPrReview[]
+  pipelines       CiCdPipeline[]
+  vulnerabilities Vulnerability[]
+  qaDefects       QaDefect[]
+
+  @@unique([repoId, giteaPrNumber])
+  @@index([status])
+  @@map("git_pull_requests")
+}
+
+model GitPrReview {
+  id            String        @id @default(uuid())
+  pullRequestId String        @map("pull_request_id")
+  reviewerId    String        @map("reviewer_id")
+  state         PrReviewState @default(COMMENTED)
+  body          String
+  commitSha     String?       @map("commit_sha")
+  filePath      String?       @map("file_path")
+  lineNumber    Int?          @map("line_number")
+  createdAt     DateTime      @default(now()) @map("created_at")
+  updatedAt     DateTime      @updatedAt @map("updated_at")
+  deletedAt     DateTime?     @map("deleted_at")
+
+  pullRequest GitPullRequest @relation(fields: [pullRequestId], references: [id], onDelete: Cascade)
+  reviewer    User           @relation(fields: [reviewerId], references: [id])
+
+  @@index([pullRequestId])
+  @@map("git_pr_reviews")
+}
+
+model CiCdPipeline {
+  id                    String          @id @default(uuid())
+  code                  String          @unique
+  repoId                String          @map("repo_id")
+  pullRequestId         String?         @map("pull_request_id")
+  departmentId          String          @map("department_id")
+  triggerEvent          PipelineTrigger @default(PUSH) @map("trigger_event")
+  branch                String          @default("main")
+  commitSha             String          @map("commit_sha")
+  commitMessage         String?         @map("commit_message")
+  status                PipelineStatus  @default(QUEUED)
+  stages                Json
+  logsText              String?         @map("logs_text")
+  artifactFileId        String?         @map("artifact_file_id")
+  securityFindingsCount Int             @default(0) @map("security_findings_count")
+  durationSeconds       Int?            @map("duration_seconds")
+  triggeredById         String?         @map("triggered_by_id")
+  startedAt             DateTime?       @map("started_at")
+  finishedAt            DateTime?       @map("finished_at")
+  createdAt             DateTime        @default(now()) @map("created_at")
+  updatedAt             DateTime        @updatedAt @map("updated_at")
+  deletedAt             DateTime?       @map("deleted_at")
+
+  repo            GitRepository      @relation(fields: [repoId], references: [id], onDelete: Cascade)
+  pullRequest     GitPullRequest?    @relation(fields: [pullRequestId], references: [id], onDelete: SetNull)
+  department      Department         @relation(fields: [departmentId], references: [id])
+  artifactFile    StoredFile?        @relation("PipelineArtifactFile", fields: [artifactFileId], references: [id], onDelete: SetNull)
+  triggeredBy     User?              @relation(fields: [triggeredById], references: [id], onDelete: SetNull)
+  deployments     SystemDeployment[]
+  testSuiteRuns   TestSuiteRun[]
+  vulnerabilities Vulnerability[]
+
+  @@index([repoId, status])
+  @@index([departmentId])
+  @@map("cicd_pipelines")
+}
+
+model SecurityGatePolicy {
+  id               String    @id @default(uuid())
+  code             String    @unique
+  name             String
+  description      String?
+  departmentId     String?   @map("department_id")
+  ruleRepoId       String?   @map("rule_repo_id")
+  maxCriticalVulns Int       @default(0) @map("max_critical_vulns")
+  maxHighVulns     Int       @default(0) @map("max_high_vulns")
+  blockPrMerge     Boolean   @default(true) @map("block_pr_merge")
+  blockProdDeploy  Boolean   @default(true) @map("block_prod_deploy")
+  requireSastPass  Boolean   @default(true) @map("require_sast_pass")
+  isActive         Boolean   @default(true) @map("is_active")
+  createdById      String    @map("created_by_id")
+  createdAt        DateTime  @default(now()) @map("created_at")
+  updatedAt        DateTime  @updatedAt @map("updated_at")
+  deletedAt        DateTime? @map("deleted_at")
+
+  department Department?    @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+  ruleRepo   GitRepository? @relation("RuleRepository", fields: [ruleRepoId], references: [id], onDelete: SetNull)
+  createdBy  User           @relation(fields: [createdById], references: [id])
+
+  @@index([isActive])
+  @@map("security_gate_policies")
+}
+
+model ManagedSystem {
+  id               String             @id @default(uuid())
+  code             String             @unique
+  name             String
+  description      String?
+  departmentId     String             @map("department_id")
+  governingRepoId  String             @map("governing_repo_id")
+  gitopsRepoId     String?            @map("gitops_repo_id")
+  environment      DeployEnvironment  @default(PRODUCTION)
+  targetBranch     String             @default("main") @map("target_branch")
+  desiredCommitSha String             @map("desired_commit_sha")
+  liveCommitSha    String             @map("live_commit_sha")
+  syncStatus       SystemSyncStatus   @default(SYNCED) @map("sync_status")
+  healthStatus     SystemHealthStatus @default(HEALTHY) @map("health_status")
+  endpointUrl      String?            @map("endpoint_url")
+  ownerId          String             @map("owner_id")
+  lastSyncedAt     DateTime?          @map("last_synced_at")
+  resourceMetrics  Json?              @map("resource_metrics")
+  createdAt        DateTime           @default(now()) @map("created_at")
+  updatedAt        DateTime           @updatedAt @map("updated_at")
+  deletedAt        DateTime?          @map("deleted_at")
+
+  department    Department         @relation(fields: [departmentId], references: [id])
+  governingRepo GitRepository      @relation("GoverningRepo", fields: [governingRepoId], references: [id])
+  gitopsRepo    GitRepository?     @relation("GitopsConfigRepo", fields: [gitopsRepoId], references: [id], onDelete: SetNull)
+  owner         User               @relation("SystemOwner", fields: [ownerId], references: [id])
+  deployments   SystemDeployment[]
+  releaseTrains ReleaseTrain[]
+  qaSignOffs    QaSignOff[]
+
+  @@index([departmentId])
+  @@index([syncStatus])
+  @@map("managed_systems")
+}
+
+model SystemDeployment {
+  id                String            @id @default(uuid())
+  code              String            @unique
+  systemId          String            @map("system_id")
+  pipelineId        String?           @map("pipeline_id")
+  releaseTrainId    String?           @map("release_train_id")
+  qaSignOffId       String?           @map("qa_sign_off_id")
+  approvalRequestId String?           @map("approval_request_id")
+  environment       DeployEnvironment @default(PRODUCTION)
+  versionTag        String?           @map("version_tag")
+  commitSha         String            @map("commit_sha")
+  previousCommitSha String?           @map("previous_commit_sha")
+  status            DeploymentStatus  @default(PENDING_APPROVAL)
+  isRollback        Boolean           @default(false) @map("is_rollback")
+  rollbackOfId      String?           @map("rollback_of_id")
+  notes             String?
+  deployedById      String            @map("deployed_by_id")
+  deployedAt        DateTime?         @map("deployed_at")
+  createdAt         DateTime          @default(now()) @map("created_at")
+  updatedAt         DateTime          @updatedAt @map("updated_at")
+  deletedAt         DateTime?         @map("deleted_at")
+
+  system          ManagedSystem    @relation(fields: [systemId], references: [id], onDelete: Cascade)
+  pipeline        CiCdPipeline?    @relation(fields: [pipelineId], references: [id], onDelete: SetNull)
+  releaseTrain    ReleaseTrain?    @relation(fields: [releaseTrainId], references: [id], onDelete: SetNull)
+  qaSignOff       QaSignOff?       @relation(fields: [qaSignOffId], references: [id], onDelete: SetNull)
+  approvalRequest ApprovalRequest? @relation(fields: [approvalRequestId], references: [id], onDelete: SetNull)
+  deployedBy      User             @relation("DeploymentExecutor", fields: [deployedById], references: [id])
+
+  @@index([systemId, status])
+  @@map("system_deployments")
+}
+
+// ============================================================================
+// 7. QA & RELEASE MANAGEMENT (QA-REL)
+// ============================================================================
+
+model ReleaseTrain {
+  id                 String             @id @default(uuid())
+  code               String             @unique
+  name               String
+  versionTag         String             @map("version_tag")
+  departmentId       String             @map("department_id")
+  targetSystemId     String?            @map("target_system_id")
+  repoId             String?            @map("repo_id")
+  releaseBranch      String             @default("release/main") @map("release_branch")
+  candidateCommitSha String?            @map("candidate_commit_sha")
+  status             ReleaseTrainStatus @default(PLANNED)
+  freezeAt           DateTime?          @map("freeze_at")
+  plannedReleaseAt   DateTime           @map("planned_release_at")
+  releasedAt         DateTime?          @map("released_at")
+  notes              String?
+  managerId          String             @map("manager_id")
+  createdAt          DateTime           @default(now()) @map("created_at")
+  updatedAt          DateTime           @updatedAt @map("updated_at")
+  deletedAt          DateTime?          @map("deleted_at")
+
+  department    Department         @relation(fields: [departmentId], references: [id])
+  targetSystem  ManagedSystem?     @relation(fields: [targetSystemId], references: [id], onDelete: SetNull)
+  repo          GitRepository?     @relation(fields: [repoId], references: [id], onDelete: SetNull)
+  manager       User               @relation("ReleaseManager", fields: [managerId], references: [id])
+  testSuiteRuns TestSuiteRun[]
+  qaDefects     QaDefect[]
+  qaSignOffs    QaSignOff[]
+  deployments   SystemDeployment[]
+
+  @@index([status])
+  @@map("release_trains")
+}
+
+model TestSuiteRun {
+  id              String            @id @default(uuid())
+  code            String            @unique
+  releaseTrainId  String?           @map("release_train_id")
+  repoId          String            @map("repo_id")
+  pipelineId      String?           @map("pipeline_id")
+  suiteName       String            @map("suite_name")
+  suiteType       TestSuiteType     @default(E2E_PLAYWRIGHT) @map("suite_type")
+  commitSha       String            @map("commit_sha")
+  environment     DeployEnvironment @default(STAGING)
+  status          TestRunStatus     @default(RUNNING)
+  totalTests      Int               @default(0) @map("total_tests")
+  passedTests     Int               @default(0) @map("passed_tests")
+  failedTests     Int               @default(0) @map("failed_tests")
+  skippedTests    Int               @default(0) @map("skipped_tests")
+  coveragePercent Float?            @map("coverage_percent")
+  durationMs      Int?              @map("duration_ms")
+  reportFileId    String?           @map("report_file_id")
+  triggeredById   String            @map("triggered_by_id")
+  executedAt      DateTime          @default(now()) @map("executed_at")
+  createdAt       DateTime          @default(now()) @map("created_at")
+  updatedAt       DateTime          @updatedAt @map("updated_at")
+  deletedAt       DateTime?         @map("deleted_at")
+
+  releaseTrain ReleaseTrain?  @relation(fields: [releaseTrainId], references: [id], onDelete: SetNull)
+  repo         GitRepository  @relation(fields: [repoId], references: [id], onDelete: Cascade)
+  pipeline     CiCdPipeline?  @relation(fields: [pipelineId], references: [id], onDelete: SetNull)
+  reportFile   StoredFile?    @relation("TestRunReportFile", fields: [reportFileId], references: [id], onDelete: SetNull)
+  triggeredBy  User           @relation("TestRunTriggerUser", fields: [triggeredById], references: [id])
+  defects      QaDefect[]
+
+  @@index([releaseTrainId])
+  @@index([repoId, status])
+  @@map("test_suite_runs")
+}
+
+model QaDefect {
+  id               String         @id @default(uuid())
+  code             String         @unique
+  releaseTrainId   String?        @map("release_train_id")
+  testSuiteRunId   String?        @map("test_suite_run_id")
+  repoId           String?        @map("repo_id")
+  pullRequestId    String?        @map("pull_request_id")
+  commitSha        String?        @map("commit_sha")
+  title            String
+  description      String
+  stepsToReproduce String?        @map("steps_to_reproduce")
+  severity         VulnSeverity   @default(MEDIUM)
+  status           QaDefectStatus @default(OPEN)
+  isBlocker        Boolean        @default(false) @map("is_blocker")
+  evidenceFileId   String?        @map("evidence_file_id")
+  reporterId       String         @map("reporter_id")
+  assigneeId       String?        @map("assignee_id")
+  resolvedAt       DateTime?      @map("resolved_at")
+  createdAt        DateTime       @default(now()) @map("created_at")
+  updatedAt        DateTime       @updatedAt @map("updated_at")
+  deletedAt        DateTime?      @map("deleted_at")
+
+  releaseTrain ReleaseTrain?   @relation(fields: [releaseTrainId], references: [id], onDelete: SetNull)
+  testSuiteRun TestSuiteRun?   @relation(fields: [testSuiteRunId], references: [id], onDelete: SetNull)
+  repo         GitRepository?  @relation(fields: [repoId], references: [id], onDelete: SetNull)
+  pullRequest  GitPullRequest? @relation(fields: [pullRequestId], references: [id], onDelete: SetNull)
+  evidenceFile StoredFile?     @relation("DefectEvidenceFile", fields: [evidenceFileId], references: [id], onDelete: SetNull)
+  reporter     User            @relation("DefectReporter", fields: [reporterId], references: [id])
+  assignee     User?           @relation("DefectAssignee", fields: [assigneeId], references: [id], onDelete: SetNull)
+
+  @@index([releaseTrainId, status])
+  @@map("qa_defects")
+}
+
+model QaSignOff {
+  id              String          @id @default(uuid())
+  code            String          @unique
+  releaseTrainId  String          @map("release_train_id")
+  targetSystemId  String?         @map("target_system_id")
+  commitSha       String          @map("commit_sha")
+  status          QaSignOffStatus @default(PENDING)
+  checklistItems  Json            @map("checklist_items")
+  allChecksPassed Boolean         @default(false) @map("all_checks_passed")
+  decisionNotes   String?         @map("decision_notes")
+  signedOffById   String?         @map("signed_off_by_id")
+  signedOffAt     DateTime?       @map("signed_off_at")
+  createdAt       DateTime        @default(now()) @map("created_at")
+  updatedAt       DateTime        @updatedAt @map("updated_at")
+  deletedAt       DateTime?       @map("deleted_at")
+
+  releaseTrain ReleaseTrain       @relation(fields: [releaseTrainId], references: [id], onDelete: Cascade)
+  targetSystem ManagedSystem?     @relation(fields: [targetSystemId], references: [id], onDelete: SetNull)
+  signedOffBy  User?              @relation("QaSigner", fields: [signedOffById], references: [id], onDelete: SetNull)
+  deployments  SystemDeployment[]
+
+  @@index([releaseTrainId, status])
+  @@map("qa_sign_offs")
+}
+
+// ============================================================================
+// 8. PEOPLE-OPS: HEADCOUNT REQUISITIONS, MINI-ATS & ONBOARDING
+// ============================================================================
+
+model JobRequisition {
+  id              String            @id @default(uuid())
+  code            String            @unique
+  title           String
+  departmentId    String            @map("department_id")
+  targetRoleId    String?           @map("target_role_id")
+  requestedById   String            @map("requested_by_id")
+  approvedById    String?           @map("approved_by_id")
+  employmentType  EmploymentType    @default(FULL_TIME) @map("employment_type")
+  headcount       Int               @default(1)
+  filledCount     Int               @default(0) @map("filled_count")
+  budgetMin       Float?            @map("budget_min")
+  budgetMax       Float?            @map("budget_max")
+  currency        String            @default("USD")
+  priority        String            @default("HIGH")
+  status          RequisitionStatus @default(OPEN)
+  justification   String?
+  targetStartDate DateTime?         @map("target_start_date")
+  createdAt       DateTime          @default(now()) @map("created_at")
+  updatedAt       DateTime          @updatedAt @map("updated_at")
+  deletedAt       DateTime?         @map("deleted_at")
+
+  department  Department     @relation(fields: [departmentId], references: [id])
+  targetRole  Role?          @relation(fields: [targetRoleId], references: [id], onDelete: SetNull)
+  requestedBy User           @relation("RequisitionRequester", fields: [requestedById], references: [id])
+  approvedBy  User?          @relation("RequisitionApprover", fields: [approvedById], references: [id], onDelete: SetNull)
+  jobs        AtsJob[]
+  candidates  AtsCandidate[]
+
+  @@index([departmentId, status])
+  @@map("job_requisitions")
+}
+
+model AtsJob {
+  id              String         @id @default(uuid())
+  code            String         @unique
+  requisitionId   String?        @map("requisition_id")
+  departmentId    String?        @map("department_id")
+  title           String
+  department      String
+  location        String?
+  employmentType  EmploymentType @default(FULL_TIME) @map("employment_type")
+  status          JobStatus      @default(DRAFT)
+  description     String
+  requirements    String?
+  salaryMin       Float?         @map("salary_min")
+  salaryMax       Float?         @map("salary_max")
+  currency        String         @default("USD")
+  headcount       Int            @default(1)
+  hiringManagerId String?        @map("hiring_manager_id")
+  createdById     String         @map("created_by_id")
+  publishedAt     DateTime?      @map("published_at")
+  closedAt        DateTime?      @map("closed_at")
+  createdAt       DateTime       @default(now()) @map("created_at")
+  updatedAt       DateTime       @updatedAt @map("updated_at")
+  deletedAt       DateTime?      @map("deleted_at")
+
+  requisition   JobRequisition? @relation(fields: [requisitionId], references: [id], onDelete: SetNull)
+  departmentRef Department?     @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+  hiringManager User?           @relation("JobHiringManager", fields: [hiringManagerId], references: [id], onDelete: SetNull)
+  createdBy     User            @relation("JobCreator", fields: [createdById], references: [id])
+  candidates    AtsCandidate[]
+  offers        AtsOffer[]
+
+  @@index([status])
+  @@index([department])
+  @@index([departmentId])
+  @@map("ats_jobs")
+}
+
+model AtsCandidate {
+  id                  String         @id @default(uuid())
+  jobId               String         @map("job_id")
+  requisitionId       String?        @map("requisition_id")
+  targetDepartmentId  String?        @map("target_department_id")
+  firstName           String         @map("first_name")
+  lastName            String         @map("last_name")
+  fullName            String         @map("full_name")
+  email               String
+  phone               String?
+  linkedinUrl         String?        @map("linkedin_url")
+  portfolioUrl        String?        @map("portfolio_url")
+  source              String?
+  stage               CandidateStage @default(APPLIED)
+  stageOrder          Int            @default(0) @map("stage_order")
+  notes               String?
+  resumeFileId        String?        @map("resume_file_id")
+  ndaFileId           String?        @map("nda_file_id")
+  assignedRecruiterId String?        @map("assigned_recruiter_id")
+  onboardedUserId     String?        @unique @map("onboarded_user_id")
+  giteaAccessGranted  Boolean        @default(false) @map("gitea_access_granted")
+  onboardedAt         DateTime?      @map("onboarded_at")
+  createdAt           DateTime       @default(now()) @map("created_at")
+  updatedAt           DateTime       @updatedAt @map("updated_at")
+  deletedAt           DateTime?      @map("deleted_at")
+
+  job               AtsJob          @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  requisition       JobRequisition? @relation(fields: [requisitionId], references: [id], onDelete: SetNull)
+  targetDepartment  Department?     @relation("CandidateTargetDepartment", fields: [targetDepartmentId], references: [id], onDelete: SetNull)
+  resumeFile        StoredFile?     @relation("CandidateResumeFile", fields: [resumeFileId], references: [id], onDelete: SetNull)
+  ndaFile           StoredFile?     @relation("CandidateNdaFile", fields: [ndaFileId], references: [id], onDelete: SetNull)
+  assignedRecruiter User?           @relation("CandidateRecruiter", fields: [assignedRecruiterId], references: [id], onDelete: SetNull)
+  onboardedUser     User?           @relation("OnboardedCandidateUser", fields: [onboardedUserId], references: [id], onDelete: SetNull)
+  interviews        AtsInterview[]
+  scorecards        AtsScorecard[]
+  offers            AtsOffer[]
+  dmsDocuments      DmsDocument[]
+
+  @@index([jobId, stage])
+  @@index([email])
+  @@index([targetDepartmentId])
+  @@map("ats_candidates")
+}
+
+model AtsInterview {
+  id                 String             @id @default(uuid())
+  candidateId        String             @map("candidate_id")
+  interviewerId      String             @map("interviewer_id")
+  title              String
+  round              Int                @default(1)
+  scheduledStart     DateTime           @map("scheduled_start")
+  scheduledEnd       DateTime           @map("scheduled_end")
+  timezone           String             @default("UTC")
+  meetingUrl         String?            @map("meeting_url")
+  location           String?
+  status             InterviewStatus    @default(SCHEDULED)
+  googleEventId      String?            @map("google_event_id")
+  calendarSyncStatus CalendarSyncStatus @default(PENDING) @map("calendar_sync_status")
+  calendarSyncMeta   Json?              @map("calendar_sync_meta")
+  notes              String?
+  createdAt          DateTime           @default(now()) @map("created_at")
+  updatedAt          DateTime           @updatedAt @map("updated_at")
+  deletedAt          DateTime?          @map("deleted_at")
+
+  candidate   AtsCandidate   @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+  interviewer User           @relation(fields: [interviewerId], references: [id])
+  scorecards  AtsScorecard[]
+
+  @@index([candidateId])
+  @@index([interviewerId])
+  @@map("ats_interviews")
+}
+
+model AtsScorecard {
+  id                  String             @id @default(uuid())
+  interviewId         String             @map("interview_id")
+  candidateId         String             @map("candidate_id")
+  reviewerId          String             @map("reviewer_id")
+  technicalScore      Int                @map("technical_score")
+  communicationScore  Int                @map("communication_score")
+  problemSolvingScore Int                @map("problem_solving_score")
+  cultureFitScore     Int                @map("culture_fit_score")
+  overallScore        Float              @map("overall_score")
+  recommendation      HireRecommendation
+  strengths           String?
+  concerns            String?
+  feedback            String?
+  submittedAt         DateTime           @default(now()) @map("submitted_at")
+  createdAt           DateTime           @default(now()) @map("created_at")
+  updatedAt           DateTime           @updatedAt @map("updated_at")
+  deletedAt           DateTime?          @map("deleted_at")
+
+  interview AtsInterview @relation(fields: [interviewId], references: [id], onDelete: Cascade)
+  candidate AtsCandidate @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+  reviewer  User         @relation(fields: [reviewerId], references: [id])
+
+  @@unique([interviewId, reviewerId])
+  @@index([candidateId])
+  @@map("ats_scorecards")
+}
+
+model AtsOffer {
+  id                 String      @id @default(uuid())
+  candidateId        String      @map("candidate_id")
+  jobId              String      @map("job_id")
+  targetDepartmentId String?     @map("target_department_id")
+  offeredRoleId      String?     @map("offered_role_id")
+  title              String
+  baseSalary         Float       @map("base_salary")
+  currency           String      @default("USD")
+  signingBonus       Float?      @map("signing_bonus")
+  equity             String?
+  startDate          DateTime    @map("start_date")
+  expiresAt          DateTime?   @map("expires_at")
+  terms              String?
+  offerLetterFileId  String?     @map("offer_letter_file_id")
+  status             OfferStatus @default(DRAFT)
+  approvalRequestId  String?     @map("approval_request_id")
+  createdById        String      @map("created_by_id")
+  sentAt             DateTime?   @map("sent_at")
+  respondedAt        DateTime?   @map("responded_at")
+  createdAt          DateTime    @default(now()) @map("created_at")
+  updatedAt          DateTime    @updatedAt @map("updated_at")
+  deletedAt          DateTime?   @map("deleted_at")
+
+  candidate        AtsCandidate     @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+  job              AtsJob           @relation(fields: [jobId], references: [id])
+  targetDepartment Department?      @relation("OfferTargetDepartment", fields: [targetDepartmentId], references: [id], onDelete: SetNull)
+  offeredRole      Role?            @relation(fields: [offeredRoleId], references: [id], onDelete: SetNull)
+  offerLetterFile  StoredFile?      @relation(fields: [offerLetterFileId], references: [id], onDelete: SetNull)
+  approvalRequest  ApprovalRequest? @relation(fields: [approvalRequestId], references: [id], onDelete: SetNull)
+  createdBy        User             @relation(fields: [createdById], references: [id])
+
+  @@index([candidateId])
+  @@index([status])
+  @@map("ats_offers")
+}
+
+// ============================================================================
+// 9. CYBER-SEC VULNERABILITY TRACKER MODULE
+// ============================================================================
+
+model VulnProject {
+  id           String            @id @default(uuid())
+  code         String            @unique
+  departmentId String?           @map("department_id")
+  repoId       String?           @map("repo_id")
+  name         String
+  clientName   String?           @map("client_name")
+  description  String?
+  scopeAssets  Json?             @map("scope_assets")
+  status       VulnProjectStatus @default(PLANNING)
+  startDate    DateTime?         @map("start_date")
+  endDate      DateTime?         @map("end_date")
+  leadId       String            @map("lead_id")
+  dmsFolderId  String?           @map("dms_folder_id")
+  createdById  String            @map("created_by_id")
+  createdAt    DateTime          @default(now()) @map("created_at")
+  updatedAt    DateTime          @updatedAt @map("updated_at")
+  deletedAt    DateTime?         @map("deleted_at")
+
+  department      Department?         @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+  repo            GitRepository?      @relation(fields: [repoId], references: [id], onDelete: SetNull)
+  lead            User                @relation("ProjectLead", fields: [leadId], references: [id])
+  createdBy       User                @relation("ProjectCreator", fields: [createdById], references: [id])
+  dmsFolder       DmsFolder?          @relation(fields: [dmsFolderId], references: [id], onDelete: SetNull)
+  members         VulnProjectMember[]
+  vulnerabilities Vulnerability[]
+  exportedReports DmsDocument[]
+
+  @@index([status])
+  @@index([leadId])
+  @@index([departmentId])
+  @@map("vuln_projects")
+}
+
+model VulnProjectMember {
+  id          String          @id @default(uuid())
+  projectId   String          @map("project_id")
+  userId      String          @map("user_id")
+  projectRole VulnProjectRole @default(PENTESTER) @map("project_role")
+  addedById   String?         @map("added_by_id")
+  createdAt   DateTime        @default(now()) @map("created_at")
+  updatedAt   DateTime        @updatedAt @map("updated_at")
+  deletedAt   DateTime?       @map("deleted_at")
+
+  project VulnProject @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  user    User        @relation("ProjectMemberUser", fields: [userId], references: [id], onDelete: Cascade)
+  addedBy User?       @relation("ProjectMemberAddedBy", fields: [addedById], references: [id], onDelete: SetNull)
+
+  @@unique([projectId, userId])
+  @@index([userId])
+  @@map("vuln_project_members")
+}
+
+model Vulnerability {
+  id                String       @id @default(uuid())
+  projectId         String       @map("project_id")
+  repoId            String?      @map("repo_id")
+  pullRequestId     String?      @map("pull_request_id")
+  pipelineId        String?      @map("pipeline_id")
+  commitSha         String?      @map("commit_sha")
+  filePath          String?      @map("file_path")
+  code              String       @unique
+  title             String
+  description       String
+  impact            String?
+  remediation       String?
+  references        String?
+  affectedAsset     String?      @map("affected_asset")
+  cweId             String?      @map("cwe_id")
+  owaspCategory     String?      @map("owasp_category")
+  cvssVector        String?      @map("cvss_vector")
+  cvssScore         Float        @default(0) @map("cvss_score")
+  severity          VulnSeverity @default(MEDIUM)
+  status            VulnStatus   @default(DRAFT)
+  slaDeadline       DateTime?    @map("sla_deadline")
+  reportedById      String       @map("reported_by_id")
+  assignedToId      String?      @map("assigned_to_id")
+  verifiedById      String?      @map("verified_by_id")
+  resolvedAt        DateTime?    @map("resolved_at")
+  riskJustification String?      @map("risk_justification")
+  approvalRequestId String?      @map("approval_request_id")
+  createdAt         DateTime     @default(now()) @map("created_at")
+  updatedAt         DateTime     @updatedAt @map("updated_at")
+  deletedAt         DateTime?    @map("deleted_at")
+
+  project         VulnProject            @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  repo            GitRepository?         @relation(fields: [repoId], references: [id], onDelete: SetNull)
+  pullRequest     GitPullRequest?        @relation(fields: [pullRequestId], references: [id], onDelete: SetNull)
+  pipeline        CiCdPipeline?          @relation(fields: [pipelineId], references: [id], onDelete: SetNull)
+  reportedBy      User                   @relation("VulnReporter", fields: [reportedById], references: [id])
+  assignedTo      User?                  @relation("VulnAssignee", fields: [assignedToId], references: [id], onDelete: SetNull)
+  verifiedBy      User?                  @relation("VulnVerifier", fields: [verifiedById], references: [id], onDelete: SetNull)
+  approvalRequest ApprovalRequest?       @relation(fields: [approvalRequestId], references: [id], onDelete: SetNull)
+  pocFiles        VulnerabilityPoc[]
+  comments        VulnerabilityComment[]
+
+  @@index([projectId, status])
+  @@index([repoId])
+  @@index([severity])
+  @@index([slaDeadline])
+  @@map("vulnerabilities")
+}
+
+model VulnerabilityPoc {
+  id              String    @id @default(uuid())
+  vulnerabilityId String    @map("vulnerability_id")
+  fileId          String    @map("file_id")
+  caption         String?
+  uploadedById    String    @map("uploaded_by_id")
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
+  deletedAt       DateTime? @map("deleted_at")
+
+  vulnerability Vulnerability @relation(fields: [vulnerabilityId], references: [id], onDelete: Cascade)
+  file          StoredFile    @relation(fields: [fileId], references: [id], onDelete: Cascade)
+  uploadedBy    User          @relation(fields: [uploadedById], references: [id])
+
+  @@unique([vulnerabilityId, fileId])
+  @@map("vulnerability_pocs")
+}
+
+model VulnerabilityComment {
+  id              String    @id @default(uuid())
+  vulnerabilityId String    @map("vulnerability_id")
+  authorId        String    @map("author_id")
+  content         String
+  isInternal      Boolean   @default(false) @map("is_internal")
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
+  deletedAt       DateTime? @map("deleted_at")
+
+  vulnerability Vulnerability @relation(fields: [vulnerabilityId], references: [id], onDelete: Cascade)
+  author        User          @relation(fields: [authorId], references: [id])
+
+  @@index([vulnerabilityId])
+  @@map("vulnerability_comments")
+}
+
+// ============================================================================
+// 10. CORPORATE DOCUMENT MANAGEMENT SYSTEM (DMS)
+// ============================================================================
+
+model DmsFolder {
+  id           String    @id @default(uuid())
+  name         String
+  slug         String
+  description  String?
+  parentId     String?   @map("parent_id")
+  path         String    @default("/")
+  department   String?
+  departmentId String?   @map("department_id")
+  syncedRepoId String?   @map("synced_repo_id")
+  syncedBranch String?   @map("synced_branch")
+  isSystem     Boolean   @default(false) @map("is_system")
+  createdById  String    @map("created_by_id")
+  createdAt    DateTime  @default(now()) @map("created_at")
+  updatedAt    DateTime  @updatedAt @map("updated_at")
+  deletedAt    DateTime? @map("deleted_at")
+
+  parent        DmsFolder?     @relation("FolderHierarchy", fields: [parentId], references: [id], onDelete: Cascade)
+  children      DmsFolder[]    @relation("FolderHierarchy")
+  departmentRef Department?    @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+  syncedRepo    GitRepository? @relation("SyncedHandbookFolder", fields: [syncedRepoId], references: [id], onDelete: SetNull)
+  createdBy     User           @relation(fields: [createdById], references: [id])
+  documents     DmsDocument[]
+  vulnProjects  VulnProject[]
+
+  @@index([parentId])
+  @@index([path])
+  @@index([departmentId])
+  @@map("dms_folders")
+}
+
+model DmsDocument {
+  id                  String           @id @default(uuid())
+  folderId            String?          @map("folder_id")
+  departmentId        String?          @map("department_id")
+  code                String           @unique
+  title               String
+  description         String?
+  category            DocumentCategory @default(OTHER)
+  mimeType            String           @map("mime_type")
+  status              DocumentStatus   @default(DRAFT)
+  currentVersionLabel String           @default("v1.0") @map("current_version_label")
+  currentFileId       String?          @map("current_file_id")
+  syncedRepoId        String?          @map("synced_repo_id")
+  syncedFilePath      String?          @map("synced_file_path")
+  syncedCommitSha     String?          @map("synced_commit_sha")
+  tags                String[]
+  ownerId             String           @map("owner_id")
+  candidateId         String?          @map("candidate_id")
+  vulnProjectId       String?          @map("vuln_project_id")
+  publishedAt         DateTime?        @map("published_at")
+  createdAt           DateTime         @default(now()) @map("created_at")
+  updatedAt           DateTime         @updatedAt @map("updated_at")
+  deletedAt           DateTime?        @map("deleted_at")
+
+  folder        DmsFolder?           @relation(fields: [folderId], references: [id], onDelete: SetNull)
+  departmentRef Department?          @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+  currentFile   StoredFile?          @relation(fields: [currentFileId], references: [id], onDelete: SetNull)
+  syncedRepo    GitRepository?       @relation("SyncedHandbookDocument", fields: [syncedRepoId], references: [id], onDelete: SetNull)
+  owner         User                 @relation(fields: [ownerId], references: [id])
+  candidate     AtsCandidate?        @relation(fields: [candidateId], references: [id], onDelete: SetNull)
+  vulnProject   VulnProject?         @relation(fields: [vulnProjectId], references: [id], onDelete: SetNull)
+  versions      DmsDocumentVersion[]
+
+  @@index([folderId])
+  @@index([departmentId])
+  @@index([status])
+  @@index([ownerId])
+  @@map("dms_documents")
+}
+
+model DmsDocumentVersion {
+  id                String         @id @default(uuid())
+  documentId        String         @map("document_id")
+  fileId            String         @map("file_id")
+  fileVersionId     String?        @map("file_version_id")
+  versionNumber     Int            @map("version_number")
+  versionLabel      String         @map("version_label")
+  gitCommitSha      String?        @map("git_commit_sha")
+  changeLog         String?        @map("change_log")
+  contentMarkdown   String?        @map("content_markdown")
+  status            DocumentStatus @default(DRAFT)
+  isOfficial        Boolean        @default(false) @map("is_official")
+  approvalRequestId String?        @map("approval_request_id")
+  uploadedById      String         @map("uploaded_by_id")
+  publishedAt       DateTime?      @map("published_at")
+  createdAt         DateTime       @default(now()) @map("created_at")
+  updatedAt         DateTime       @updatedAt @map("updated_at")
+  deletedAt         DateTime?      @map("deleted_at")
+
+  document        DmsDocument      @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  file            StoredFile       @relation(fields: [fileId], references: [id])
+  fileVersion     FileVersion?     @relation(fields: [fileVersionId], references: [id], onDelete: SetNull)
+  approvalRequest ApprovalRequest? @relation(fields: [approvalRequestId], references: [id], onDelete: SetNull)
+  uploadedBy      User             @relation(fields: [uploadedById], references: [id])
+
+  @@unique([documentId, versionLabel])
+  @@unique([documentId, versionNumber])
+  @@index([documentId])
+  @@map("dms_document_versions")
+}

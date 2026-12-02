@@ -1,0 +1,62 @@
+@startuml
+skinparam dpi 220
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam roundcorner 4
+skinparam defaultFontName "DejaVu Sans"
+skinparam defaultFontSize 12
+skinparam linetype ortho
+skinparam packageStyle rectangle
+skinparam classAttributeIconSize 0
+skinparam sequenceMessageAlign center
+skinparam responseMessageBelowArrow true
+skinparam maxMessageSize 180
+
+left to right direction
+
+node "Browser Client (6-Department Workspaces)" as BrowserNode {
+  artifact "SPA Bundle + OpenAPI Types" as WebArtifact
+  component "Next.js 14 App Router (:3000)\n- Workspace Switcher (6 Khối)\n- 28 Enterprise UI Screens" as NextWeb
+  WebArtifact ..> NextWeb : hydrates
+}
+
+node "Application Host (Monorepo Runtime)" as AppHost {
+  artifact "NestJS Dist & Prisma Client" as ApiArtifact
+  component "NestJS Enterprise API (:4000)\nSwagger /api/docs-json" as NestApi {
+    component "CoreModule (@Global)\nAuth/2FA, RBAC/Dept/ACL Guards,\nApprovalEngine, Storage, GiteaBridge, Audit" as CoreMod
+    component "ExecModule\n(EXEC-GRC + Shell)" as ExecMod
+    component "EngQaModule\n(ENG-PROD + QA-REL)" as EngQaMod
+    component "SecInfraModule\n(CYBER-SEC + INFRA-SRE)" as SecInfraMod
+    component "PeopleModule\n(PEOPLE-OPS + ATS + DMS)" as PeopleMod
+  }
+  ApiArtifact ..> NestApi : executes
+}
+
+node "Docker Infrastructure Host (docker-compose.yml)" as DockerHost {
+  database "PostgreSQL 16 (:5432)\n43 Tables + Audit Logs" as PostgresDB
+  database "Redis 7 (:6379)\nSession Hashes, Rate Limit, CI Queue" as RedisDB
+  database "MinIO S3 (:9000 / :9001)\ndms-files, vuln-pocs,\nci-artifacts, ats-cvs" as MinioS3
+  database "Gitea Git Engine (:3002 / SSH :2222)\n6 Organizations, Repos, PRs, Webhooks" as GiteaSrv
+  database "PlantUML Jetty (:8080)\nUML 2.5 High-DPI Renderer" as PlantUmlSrv
+}
+
+node "External Cloud Identity & Calendar" as ExtCloud {
+  component "Google / GitHub OAuth2 &\nGoogle Calendar REST API" as CloudApis
+}
+
+NextWeb --> NestApi : "HTTP/REST :4000/api\n(Bearer JWT + HttpOnly Refresh Cookie)"
+BrowserNode --> MinioS3 : "S3 Presigned PUT / GET (:9000)"
+
+ExecMod --> CoreMod : uses
+EngQaMod --> CoreMod : uses
+SecInfraMod --> CoreMod : uses
+PeopleMod --> CoreMod : uses
+
+CoreMod --> PostgresDB : "TCP :5432 (Prisma ORM)"
+CoreMod --> RedisDB : "TCP :6379 (ioredis)"
+CoreMod --> MinioS3 : "S3 SDK :9000 (Buckets & Versions)"
+CoreMod --> GiteaSrv : "REST API :3002/api/v1 (Admin Token)"
+GiteaSrv --> NestApi : "Webhook HTTP POST :4000/api/gitea/webhooks\n(HMAC-SHA256)"
+CoreMod --> CloudApis : "HTTPS :443 (OAuth2 & Calendar Sync)"
+AppHost ..> PlantUmlSrv : "HTTP POST :8080/png (Docs Builder)"
+@enduml

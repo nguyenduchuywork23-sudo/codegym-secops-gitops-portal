@@ -1,0 +1,31 @@
+{
+  "name": "secops-compliance-portal",
+  "version": "1.0.0",
+  "private": true,
+  "description": "SEC-OPS & Compliance Portal Monorepo (NestJS API + Next.js Web)",
+  "workspaces": [
+    "apps/*"
+  ],
+  "scripts": {
+    "build": "npm run build --workspace=apps/api && npm run build --workspace=apps/web",
+    "dev:api": "npm run start:dev --workspace=apps/api",
+    "dev:web": "npm run dev --workspace=apps/web",
+    "test": "npm run test --workspace=apps/api",
+    "test:e2e": "npm run test:e2e --workspace=apps/api",
+    "test:e2e:playwright": "playwright test",
+    "lint": "npm run lint --workspaces --if-present",
+    "db:generate": "npm run prisma:generate --workspace=apps/api",
+    "db:migrate": "npm run prisma:migrate --workspace=apps/api",
+    "db:reset": "npx --prefix apps/api prisma migrate reset --force",
+    "db:seed": "npm run prisma:seed --workspace=apps/api",
+    "openapi:export": "npm run openapi:export --workspace=apps/api",
+    "openapi:types": "npm run openapi:types --workspace=apps/web",
+    "openapi:sync": "npm run openapi:export && npm run openapi:types"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.1"
+  }
+}

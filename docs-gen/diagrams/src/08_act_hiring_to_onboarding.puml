@@ -1,0 +1,49 @@
+@startuml
+skinparam dpi 220
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam roundcorner 4
+skinparam defaultFontName "DejaVu Sans"
+skinparam defaultFontSize 12
+skinparam linetype ortho
+skinparam packageStyle rectangle
+skinparam classAttributeIconSize 0
+skinparam sequenceMessageAlign center
+skinparam responseMessageBelowArrow true
+skinparam maxMessageSize 180
+
+|PEOPLE-OPS|
+start
+:Tiếp nhận & phê duyệt định biên\n(JobRequisition APPROVED);
+:Xuất bản tin ATS 1-Click &\nsàng lọc hồ sơ ứng viên;
+:Lên lịch phỏng vấn Google Calendar\n& tổng hợp điểm Scorecard;
+if (Đạt điểm phỏng vấn?) then (Đạt)
+  :Khởi tạo AtsOffer & kích hoạt\nphê duyệt đa hình (OFFER);
+else (Không đạt)
+  :Chuyển trạng thái REJECTED\n& lưu thông báo;
+  stop
+endif
+
+|EXEC-GRC|
+:Thẩm định lương thưởng trên\nHộp thư Phê duyệt Đa hình;
+if (Phê duyệt OFFER?) then (APPROVED)
+  :Cập nhật ApprovalRequest = APPROVED\n& phát sự kiện OFFER_APPROVED;
+else (REJECTED)
+  :Đánh dấu AtsOffer = REJECTED\n& phản hồi lý do;
+  stop
+endif
+
+|PEOPLE-OPS|
+:Xác nhận ứng viên nhận Offer (OFFERED)\n& kích hoạt Atomic Onboarding;
+
+|Hệ thống Portal & Gitea|
+fork
+  :Tạo User, gán Role &\nDepartmentMember (PostgreSQL);
+fork again
+  :Tạo tài khoản Gitea & cấp quyền\nTổ chức theo Phòng ban đích;
+fork again
+  :Tải CV + Signed Offer/NDA lên MinIO\n& lưu DMS (/hr-onboarding);
+end fork
+:Đặt AtsCandidate = HIRED,\ngiteaAccessGranted = true & ghi AuditLog;
+stop
+@enduml

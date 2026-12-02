@@ -1,0 +1,59 @@
+@startuml
+skinparam dpi 220
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam roundcorner 4
+skinparam defaultFontName "DejaVu Sans"
+skinparam defaultFontSize 12
+skinparam packageStyle rectangle
+skinparam classAttributeIconSize 0
+skinparam sequenceMessageAlign center
+skinparam responseMessageBelowArrow true
+skinparam maxMessageSize 140
+skinparam BoxPadding 10
+<style>
+participant {
+  Padding 20
+}
+</style>
+
+autonumber "<b>[00]"
+
+actor "Người dùng Nội bộ" as User
+boundary "Next.js Web UI" as UI
+control "AuthController & SessionSvc" as Auth
+entity "Prisma / PostgreSQL" as DB
+database "OAuth2 IdP & Redis" as Infra
+
+User -> UI : Chọn đăng nhập SSO Google / GitHub
+activate UI
+
+UI -> Auth : GET /api/auth/google/callback (code)
+activate Auth
+Auth -> DB : upsert User & session.create(familyId, hash)
+activate DB
+DB --> Auth : User + Session (sid, familyId)
+deactivate DB
+Auth --> UI : HTTP 302 Redirect + HttpOnly RefreshCookie
+deactivate Auth
+
+UI -> Auth : POST /api/auth/refresh (secops_refresh_token)
+activate Auth
+alt Hash SHA-256 khớp phiên đang hoạt động
+  Auth -> Infra : SET session:refresh:{sid} (rotatedHash)
+  activate Infra
+  Infra --> Auth : OK (cập nhật sessions & Redis TTL)
+  deactivate Infra
+  Auth --> UI : HTTP 200 (JWT 15m mới + Rotated Cookie)
+else Phát hiện phát lại Token cũ (Hash lệch)
+  Auth -> DB : revokeSessionFamily(familyId, REUSE_DETECTED)
+  activate DB
+  DB --> Auth : Đã thu hồi toàn bộ chuỗi phiên familyId
+  deactivate DB
+  Auth --> UI : HTTP 401 Unauthorized + Clear-Cookie
+end
+deactivate Auth
+
+UI --> User : Duy trì phiên làm việc hoặc buộc đăng nhập lại
+deactivate UI
+@enduml

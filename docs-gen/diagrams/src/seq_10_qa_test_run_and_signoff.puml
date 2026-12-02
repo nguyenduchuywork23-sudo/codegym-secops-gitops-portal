@@ -1,0 +1,59 @@
+@startuml
+skinparam dpi 220
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam roundcorner 4
+skinparam defaultFontName "DejaVu Sans"
+skinparam defaultFontSize 12
+skinparam packageStyle rectangle
+skinparam classAttributeIconSize 0
+skinparam sequenceMessageAlign center
+skinparam responseMessageBelowArrow true
+skinparam maxMessageSize 140
+skinparam BoxPadding 10
+<style>
+participant {
+  Padding 20
+}
+</style>
+
+autonumber "<b>[00]"
+
+actor "Trưởng khối QA-REL" as QaLead
+boundary "Next.js Web UI" as UI
+control "QaController & EngQaService" as QaSvc
+entity "Prisma / PostgreSQL" as DB
+database "Gitea Engine (:3002)" as Gitea
+
+QaLead -> UI : Chạy kiểm thử E2E & nghiệm thu QA Checklist
+activate UI
+
+UI -> QaSvc : POST /api/qa/test-runs (releaseTrainId)
+activate QaSvc
+QaSvc -> Gitea : getRepoCommits & Tree (playwright-e2e-suite)
+activate Gitea
+Gitea --> QaSvc : HEAD commitSha & danh sách đặc tả E2E
+deactivate Gitea
+QaSvc -> DB : testSuiteRun.create(PASSED, coverage=92.6%)
+activate DB
+DB --> QaSvc : TestSuiteRun (TRUN-2026-XXX)
+deactivate DB
+QaSvc --> UI : HTTP 201 Created (TestSuiteRunDto)
+deactivate QaSvc
+
+UI -> QaSvc : PATCH /api/qa/sign-offs/:id/approve (items)
+activate QaSvc
+alt Checklist chưa tích đủ hoặc còn Blocker Defect
+  QaSvc --> UI : HTTP 400 Bad Request (Chặn QA Sign-Off)
+else Đạt 100% Checklist & 0 Blocker QaDefect
+  QaSvc -> DB : $transaction: QaSignOff(APPROVED) + Train(READY)
+  activate DB
+  DB --> QaSvc : QaSignOff + ReleaseTrain(READY_FOR_DEPLOY)
+  deactivate DB
+  QaSvc --> UI : HTTP 200 OK (Mở khóa READY_FOR_DEPLOY)
+end
+deactivate QaSvc
+
+UI --> QaLead : Hiển thị trạng thái Release Train sẵn sàng CD
+deactivate UI
+@enduml

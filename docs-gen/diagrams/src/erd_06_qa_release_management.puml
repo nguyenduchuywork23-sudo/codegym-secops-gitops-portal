@@ -1,0 +1,128 @@
+@startuml
+skinparam dpi 220
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam roundcorner 4
+skinparam defaultFontName "DejaVu Sans"
+skinparam defaultFontSize 12
+skinparam linetype ortho
+skinparam packageStyle rectangle
+skinparam classAttributeIconSize 0
+skinparam sequenceMessageAlign center
+skinparam responseMessageBelowArrow true
+skinparam maxMessageSize 180
+set namespaceSeparator none
+hide circle
+skinparam nodesep 55
+skinparam ranksep 65
+skinparam padding 4
+skinparam packageTitleAlignment left
+left to right direction
+
+skinparam entity {
+  BackgroundColor #FFFFFF
+  HeaderBackgroundColor #F1F5F9
+  BorderColor #0F172A
+  FontColor #0F172A
+  ArrowColor #1E293B
+}
+skinparam package {
+  BorderColor #334155
+  BackgroundColor #F8FAFC
+  FontColor #0F172A
+}
+
+package "Phân hệ Quản lý Phát hành & Đảm bảo Chất lượng (QA-REL)" as PkgQa {
+  entity "release_trains" as ReleaseTrain {
+    * id : uuid <<PK>>
+    --
+    * department_id : uuid <<FK>>
+      target_system_id : uuid <<FK>>
+      repo_id : uuid <<FK>>
+    * manager_id : uuid <<FK>>
+    * code : varchar / text <<UK>>
+    * name : varchar / text
+    * version_tag : varchar / text
+    * release_branch : varchar / text
+      candidate_commit_sha : varchar / text
+    * status : enum(ReleaseTrainStatus)
+      freeze_at : timestamptz
+    * planned_release_at : timestamptz
+      released_at : timestamptz
+      notes : varchar / text
+    * created_at : timestamptz
+    * updated_at : timestamptz
+      deleted_at : timestamptz
+  }
+  entity "qa_sign_offs" as QaSignOff {
+    * id : uuid <<PK>>
+    --
+    * release_train_id : uuid <<FK>>
+      target_system_id : uuid <<FK>>
+      signed_off_by_id : uuid <<FK>>
+    * code : varchar / text <<UK>>
+    * commit_sha : varchar / text
+    * status : enum(QaSignOffStatus)
+    * checklist_items : jsonb
+    * all_checks_passed : boolean
+      decision_notes : varchar / text
+      signed_off_at : timestamptz
+    * created_at : timestamptz
+    * updated_at : timestamptz
+      deleted_at : timestamptz
+  }
+  entity "test_suite_runs" as TestSuiteRun {
+    * id : uuid <<PK>>
+    --
+      release_train_id : uuid <<FK>>
+    * repo_id : uuid <<FK>>
+      pipeline_id : uuid <<FK>>
+      report_file_id : uuid <<FK>>
+    * triggered_by_id : uuid <<FK>>
+    * code : varchar / text <<UK>>
+    * suite_name : varchar / text
+    * suite_type : enum(TestSuiteType)
+    * commit_sha : varchar / text
+    * environment : enum(DeployEnvironment)
+    * status : enum(TestRunStatus)
+    * total_tests : int4
+    * passed_tests : int4
+    * failed_tests : int4
+    * skipped_tests : int4
+      coverage_percent : float8
+      duration_ms : int4
+    * executed_at : timestamptz
+    * created_at : timestamptz
+    * updated_at : timestamptz
+      deleted_at : timestamptz
+  }
+  entity "qa_defects" as QaDefect {
+    * id : uuid <<PK>>
+    --
+      release_train_id : uuid <<FK>>
+      test_suite_run_id : uuid <<FK>>
+      repo_id : uuid <<FK>>
+      pull_request_id : uuid <<FK>>
+      evidence_file_id : uuid <<FK>>
+    * reporter_id : uuid <<FK>>
+      assignee_id : uuid <<FK>>
+    * code : varchar / text <<UK>>
+      commit_sha : varchar / text
+    * title : varchar / text
+    * description : varchar / text
+      steps_to_reproduce : varchar / text
+    * severity : enum(VulnSeverity)
+    * status : enum(QaDefectStatus)
+    * is_blocker : boolean
+      resolved_at : timestamptz
+    * created_at : timestamptz
+    * updated_at : timestamptz
+      deleted_at : timestamptz
+  }
+}
+
+ReleaseTrain ||--o{ QaSignOff
+ReleaseTrain |o--o{ TestSuiteRun
+ReleaseTrain |o--o{ QaDefect
+TestSuiteRun |o--o{ QaDefect
+@enduml

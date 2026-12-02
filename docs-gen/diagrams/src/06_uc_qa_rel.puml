@@ -1,0 +1,45 @@
+@startuml
+skinparam dpi 220
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam roundcorner 4
+skinparam defaultFontName "DejaVu Sans"
+skinparam defaultFontSize 12
+skinparam packageStyle rectangle
+skinparam classAttributeIconSize 0
+skinparam sequenceMessageAlign center
+skinparam responseMessageBelowArrow true
+skinparam maxMessageSize 180
+
+left to right direction
+
+actor "Trưởng khối Đảm bảo Chất lượng\n(QA_LEAD)" as QaLead
+actor "Kỹ sư Phát triển\n(DEVELOPER)" as Dev
+actor "Gitea QA Automation Repo\n(qa-rel)" as Gitea <<System>>
+actor "MinIO Test Reports" as MinIO <<System>>
+
+QaLead --|> Dev
+
+rectangle "Hệ thống Enterprise SEC-OPS, GitOps & GRC Portal" {
+  usecase "Lập lịch & Theo dõi Đợt phát hành\n(Release Train Calendar & Freeze)" as UC_ReleaseTrain
+  usecase "Kích hoạt Chạy Bộ kiểm thử Tự động\n(Playwright E2E / Integration Suite)" as UC_TestRuns
+  usecase "Lưu trữ Báo cáo Độ phủ &\nKết quả Kiểm thử" as UC_SaveReport
+  usecase "Phân loại & Xử lý Lỗi Hồi quy\n(Defect Triage gắn PR / Commit SHA)" as UC_Defects
+  usecase "Đánh dấu Lỗi Nghiêm trọng Chặn Release\n(Mark Release Blocker)" as UC_Blocker
+  usecase "Thực hiện Danh mục Kiểm tra &\nKý duyệt QA Sign-off" as UC_SignOff
+  usecase "Xác thực Toàn bộ Hạng mục\nChecklist Đạt 100%" as UC_ValidateChecklist
+}
+
+Dev -- UC_Defects
+QaLead -- UC_ReleaseTrain
+QaLead -- UC_TestRuns
+QaLead -- UC_SignOff
+
+UC_ReleaseTrain -- Gitea
+UC_TestRuns -- Gitea
+UC_SaveReport -- MinIO
+
+UC_TestRuns ..> UC_SaveReport : <<include>>
+UC_Blocker ..> UC_Defects : <<extend>>
+UC_SignOff ..> UC_ValidateChecklist : <<include>>
+@enduml

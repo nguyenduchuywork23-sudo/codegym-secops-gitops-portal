@@ -1,0 +1,55 @@
+@startuml
+skinparam dpi 220
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam roundcorner 4
+skinparam defaultFontName "DejaVu Sans"
+skinparam defaultFontSize 12
+skinparam packageStyle rectangle
+skinparam classAttributeIconSize 0
+skinparam sequenceMessageAlign center
+skinparam responseMessageBelowArrow true
+skinparam maxMessageSize 140
+skinparam BoxPadding 10
+<style>
+participant {
+  Padding 20
+}
+</style>
+
+autonumber "<b>[00]"
+
+actor "Chuyên viên CYBER-SEC" as Sec
+boundary "Next.js Web UI" as UI
+control "SecController & SecInfraSvc" as Svc
+entity "Prisma / PostgreSQL" as DB
+database "MinIO S3 (:9000)" as MinIO
+
+Sec -> UI : Khai báo lỗ hổng (repoId, commitSha) & PoC
+activate UI
+
+UI -> Svc : POST /api/sec/vulnerabilities (CreateSecVulnDto)
+activate Svc
+Svc -> DB : create Vulnerability (CVSS v3.1, slaDeadline)
+activate DB
+DB --> Svc : Vulnerability (VULN-2026-XXX, status=OPEN)
+deactivate DB
+Svc --> UI : HTTP 201 Created (VulnerabilityDto)
+deactivate Svc
+
+UI -> Svc : POST /api/sec/vulnerabilities/:id/pocs
+activate Svc
+Svc -> MinIO : putObject(secops-files, s3Key, pocBuffer)
+activate MinIO
+MinIO --> Svc : S3 ETag & SHA-256 Checksum
+deactivate MinIO
+Svc -> DB : create StoredFile, FileVersion & VulnPoc
+activate DB
+DB --> Svc : VulnerabilityPoc (fileId, version=v1.0)
+deactivate DB
+Svc --> UI : HTTP 201 Created (PoC + Presigned GET URL)
+deactivate Svc
+
+UI --> Sec : Hiển thị hồ sơ lỗ hổng, SLA & minh chứng PoC
+deactivate UI
+@enduml

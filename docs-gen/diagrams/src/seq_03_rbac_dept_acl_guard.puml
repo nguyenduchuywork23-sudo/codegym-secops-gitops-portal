@@ -1,0 +1,61 @@
+@startuml
+skinparam dpi 220
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam roundcorner 4
+skinparam defaultFontName "DejaVu Sans"
+skinparam defaultFontSize 12
+skinparam packageStyle rectangle
+skinparam classAttributeIconSize 0
+skinparam sequenceMessageAlign center
+skinparam responseMessageBelowArrow true
+skinparam maxMessageSize 140
+skinparam BoxPadding 10
+<style>
+participant {
+  Padding 20
+}
+</style>
+
+autonumber "<b>[00]"
+
+actor "Nhân sự Nội bộ" as User
+boundary "Next.js Web UI" as UI
+control "Chuỗi Guard 4 Lớp" as Guards
+control "RbacService" as Rbac
+entity "Prisma / PostgreSQL" as DB
+database "Redis Session (:6379)" as Redis
+
+User -> UI : Truy cập tài nguyên theo ID (:resourceId)
+activate UI
+
+UI -> Guards : GET /api/dms/documents/:id (Bearer JWT)
+activate Guards
+Guards -> Redis : GET session:refresh:{sid} (JwtAuthGuard)
+activate Redis
+Redis --> Guards : ActiveSession = true
+deactivate Redis
+
+Guards -> Rbac : getUserRolesAndPermissions(userId)
+activate Rbac
+Rbac -> DB : SELECT user_roles, permissions, dept_members
+activate DB
+DB --> Rbac : roles[], permissions[], departmentCodes[]
+deactivate DB
+Rbac --> Guards : AuthenticatedUser Context
+deactivate Rbac
+
+alt Vi phạm DepartmentGuard hoặc PermissionsGuard
+  Guards --> UI : HTTP 403 Forbidden (Cross-Dept / RBAC Denied)
+else Đạt Dept & RBAC -> Kiểm tra ResourceAclGuard
+  Guards -> DB : resourceAcl.findFirst(DOCUMENT, id, userId)
+  activate DB
+  DB --> Guards : ResourceAcl (READ/WRITE/ADMIN | null)
+  deactivate DB
+  Guards --> UI : HTTP 200 OK (Đạt ACL) / HTTP 403 (Chặn IDOR)
+end
+deactivate Guards
+
+UI --> User : Hiển thị tài nguyên hoặc cảnh báo 403
+deactivate UI
+@enduml

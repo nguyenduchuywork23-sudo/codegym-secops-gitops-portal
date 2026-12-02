@@ -1,0 +1,55 @@
+@startuml
+skinparam dpi 220
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam roundcorner 4
+skinparam defaultFontName "DejaVu Sans"
+skinparam defaultFontSize 12
+skinparam packageStyle rectangle
+skinparam classAttributeIconSize 0
+skinparam sequenceMessageAlign center
+skinparam responseMessageBelowArrow true
+skinparam maxMessageSize 140
+skinparam BoxPadding 10
+<style>
+participant {
+  Padding 20
+}
+</style>
+
+autonumber "<b>[00]"
+
+actor "Kỹ sư ENG-PROD" as Dev
+boundary "Next.js Web UI" as UI
+control "EngController & GiteaBridge" as Eng
+entity "Prisma / PostgreSQL" as DB
+database "Gitea Engine (:3002)" as Gitea
+
+Dev -> UI : Commit tệp lên nhánh mới & mở Pull Request
+activate UI
+
+UI -> Eng : POST /api/eng/repos/:repo/commits (files)
+activate Eng
+Eng -> Gitea : POST /api/v1/repos/{org}/{repo}/contents
+activate Gitea
+Gitea --> Eng : {commitSha, branch}
+deactivate Gitea
+Eng --> UI : HTTP 201 Created (commitSha, pipelineCode)
+deactivate Eng
+
+UI -> Eng : POST /api/eng/repos/:repo/pulls (head, base)
+activate Eng
+Eng -> Gitea : POST /api/v1/repos/{org}/{repo}/pulls
+activate Gitea
+Gitea --> Eng : GiteaPR (#prNumber, headSha, mergeable)
+deactivate Gitea
+Eng -> DB : upsert GitPullRequest & CiCdPipeline(PR)
+activate DB
+DB --> Eng : GitPullRequest + SecurityGateStatus
+deactivate DB
+Eng --> UI : HTTP 201 Created (PR + CI + Security Gate)
+deactivate Eng
+
+UI --> Dev : Hiển thị PR Diff, chặng CI & Security Gate
+deactivate UI
+@enduml

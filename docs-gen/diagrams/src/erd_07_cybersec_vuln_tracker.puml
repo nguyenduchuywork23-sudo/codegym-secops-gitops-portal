@@ -1,0 +1,128 @@
+@startuml
+skinparam dpi 220
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam roundcorner 4
+skinparam defaultFontName "DejaVu Sans"
+skinparam defaultFontSize 12
+skinparam linetype ortho
+skinparam packageStyle rectangle
+skinparam classAttributeIconSize 0
+skinparam sequenceMessageAlign center
+skinparam responseMessageBelowArrow true
+skinparam maxMessageSize 180
+set namespaceSeparator none
+hide circle
+skinparam nodesep 55
+skinparam ranksep 65
+skinparam padding 4
+skinparam packageTitleAlignment left
+left to right direction
+
+skinparam entity {
+  BackgroundColor #FFFFFF
+  HeaderBackgroundColor #F1F5F9
+  BorderColor #0F172A
+  FontColor #0F172A
+  ArrowColor #1E293B
+}
+skinparam package {
+  BorderColor #334155
+  BackgroundColor #F8FAFC
+  FontColor #0F172A
+}
+
+package "Phân hệ Quản lý Dự án Pentest & Lỗ hổng An ninh mạng (CYBER-SEC)" as PkgVuln {
+  entity "vuln_projects" as VulnProject {
+    * id : uuid <<PK>>
+    --
+      department_id : uuid <<FK>>
+      repo_id : uuid <<FK>>
+    * lead_id : uuid <<FK>>
+      dms_folder_id : uuid <<FK>>
+    * created_by_id : uuid <<FK>>
+    * code : varchar / text <<UK>>
+    * name : varchar / text
+      client_name : varchar / text
+      description : varchar / text
+      scope_assets : jsonb
+    * status : enum(VulnProjectStatus)
+      start_date : timestamptz
+      end_date : timestamptz
+    * created_at : timestamptz
+    * updated_at : timestamptz
+      deleted_at : timestamptz
+  }
+  entity "vuln_project_members" as VulnProjectMember {
+    * id : uuid <<PK>>
+    --
+    * project_id : uuid <<FK>>
+    * user_id : uuid <<FK>>
+      added_by_id : uuid <<FK>>
+    * project_role : enum(VulnProjectRole)
+    * created_at : timestamptz
+    * updated_at : timestamptz
+      deleted_at : timestamptz
+  }
+  entity "vulnerabilities" as Vulnerability {
+    * id : uuid <<PK>>
+    --
+    * project_id : uuid <<FK>>
+      repo_id : uuid <<FK>>
+      pull_request_id : uuid <<FK>>
+      pipeline_id : uuid <<FK>>
+    * reported_by_id : uuid <<FK>>
+      assigned_to_id : uuid <<FK>>
+      verified_by_id : uuid <<FK>>
+      approval_request_id : uuid <<FK>>
+    * code : varchar / text <<UK>>
+      commit_sha : varchar / text
+      file_path : varchar / text
+    * title : varchar / text
+    * description : varchar / text
+      impact : varchar / text
+      remediation : varchar / text
+      references : varchar / text
+      affected_asset : varchar / text
+      cwe_id : varchar(64)
+      owasp_category : varchar / text
+      cvss_vector : varchar / text
+    * cvss_score : float8
+    * severity : enum(VulnSeverity)
+    * status : enum(VulnStatus)
+      sla_deadline : timestamptz
+      resolved_at : timestamptz
+      risk_justification : varchar / text
+    * created_at : timestamptz
+    * updated_at : timestamptz
+      deleted_at : timestamptz
+  }
+  entity "vulnerability_pocs" as VulnerabilityPoc {
+    * id : uuid <<PK>>
+    --
+    * vulnerability_id : uuid <<FK>>
+    * file_id : uuid <<FK>>
+    * uploaded_by_id : uuid <<FK>>
+      caption : varchar / text
+    * created_at : timestamptz
+    * updated_at : timestamptz
+      deleted_at : timestamptz
+  }
+  entity "vulnerability_comments" as VulnerabilityComment {
+    * id : uuid <<PK>>
+    --
+    * vulnerability_id : uuid <<FK>>
+    * author_id : uuid <<FK>>
+    * content : varchar / text
+    * is_internal : boolean
+    * created_at : timestamptz
+    * updated_at : timestamptz
+      deleted_at : timestamptz
+  }
+}
+
+VulnProject ||--|{ VulnProjectMember
+VulnProject ||--o{ Vulnerability
+Vulnerability ||--|{ VulnerabilityPoc
+Vulnerability ||--o{ VulnerabilityComment
+@enduml

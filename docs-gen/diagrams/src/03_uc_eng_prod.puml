@@ -1,0 +1,55 @@
+@startuml
+skinparam dpi 220
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam roundcorner 4
+skinparam defaultFontName "DejaVu Sans"
+skinparam defaultFontSize 12
+skinparam packageStyle rectangle
+skinparam classAttributeIconSize 0
+skinparam sequenceMessageAlign center
+skinparam responseMessageBelowArrow true
+skinparam maxMessageSize 180
+
+left to right direction
+
+actor "Lập trình viên\n(DEVELOPER)" as Dev
+actor "Trưởng khối Kỹ thuật\n(ENG_LEAD)" as EngLead
+actor "Gitea Git Engine\n(eng-prod)" as Gitea <<System>>
+actor "MinIO CI Artifacts" as MinIO <<System>>
+
+EngLead --|> Dev
+
+rectangle "Hệ thống Enterprise SEC-OPS, GitOps & GRC Portal" {
+  usecase "Duyệt Danh mục Kho mã Git &\nThống kê Ngôn ngữ" as UC_RepoList
+  usecase "Khởi tạo & Đồng bộ Kho mã Mới\ntrong Tổ chức eng-prod" as UC_CreateRepo
+  usecase "Duyệt Cây Thư mục, Mã nguồn &\nLịch sử Commit / Diff" as UC_CodeTree
+  usecase "Commit Tệp & Tạo Nhánh Mới\ntrực tiếp từ Portal" as UC_Commit
+  usecase "Tạo Pull Request & Xem So sánh\nUnified / Split Diff" as UC_PullRequest
+  usecase "Đánh giá Mã nguồn (Approve /\nRequest Changes)" as UC_ReviewPr
+  usecase "Hợp nhất Pull Request\n(Merge PR vào main)" as UC_MergePr
+  usecase "Kiểm tra Chốt chặn CI &\nSecurity Gate Policy" as UC_CheckGate
+  usecase "Thực thi & Xem Nhật ký Pipeline CI\n(LINT_BUILD -> UNIT_TEST -> SECURITY_SCAN)" as UC_Pipeline
+}
+
+Dev -- UC_RepoList
+Dev -- UC_CodeTree
+Dev -- UC_Commit
+Dev -- UC_PullRequest
+Dev -- UC_Pipeline
+EngLead -- UC_CreateRepo
+EngLead -- UC_ReviewPr
+EngLead -- UC_MergePr
+
+UC_RepoList -- Gitea
+UC_CreateRepo -- Gitea
+UC_CodeTree -- Gitea
+UC_Commit -- Gitea
+UC_PullRequest -- Gitea
+UC_MergePr -- Gitea
+UC_Pipeline -- MinIO
+
+UC_ReviewPr ..> UC_PullRequest : <<extend>>
+UC_MergePr ..> UC_CheckGate : <<include>>
+UC_Commit ..> UC_Pipeline : <<include>>
+@enduml

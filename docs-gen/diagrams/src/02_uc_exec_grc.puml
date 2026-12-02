@@ -1,0 +1,49 @@
+@startuml
+skinparam dpi 220
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam roundcorner 4
+skinparam defaultFontName "DejaVu Sans"
+skinparam defaultFontSize 12
+skinparam packageStyle rectangle
+skinparam classAttributeIconSize 0
+skinparam sequenceMessageAlign center
+skinparam responseMessageBelowArrow true
+skinparam maxMessageSize 180
+
+left to right direction
+
+actor "Kiểm toán viên GRC\n(EXEC_AUDITOR)" as Auditor
+actor "Quản trị viên Cấp cao\n(SUPER_ADMIN / ADMIN)" as Admin
+actor "Redis Cache &\nPostgreSQL Audit Store" as AuditStore <<System>>
+
+Admin --|> Auditor
+
+rectangle "Hệ thống Enterprise SEC-OPS, GitOps & GRC Portal" {
+  usecase "Theo dõi Bảng điều khiển\nKPI Toàn Tập đoàn (Cockpit)" as UC_Cockpit
+  usecase "Cảnh báo Vi phạm SLA Lỗ hổng\ntheo Phòng ban" as UC_SlaAlert
+  usecase "Duyệt Hộp thư Phê duyệt Đa hình\n(OFFER, DOCUMENT, VULN_EXCEPTION, DEPLOYMENT)" as UC_Inbox
+  usecase "Ghi nhận Quyết định Approve / Reject\ntheo Bước Quy trình" as UC_Decide
+  usecase "Cấu hình Ma trận Vai trò - Quyền hạn\n(Dynamic RBAC Matrix)" as UC_IamMatrix
+  usecase "Quản trị Chính sách Quyền Tài nguyên\n(Resource ACL Policy)" as UC_AclPolicy
+  usecase "Tra cứu Nhật ký Kiểm toán Bất biến\n(Audit Trail)" as UC_AuditLogs
+  usecase "So sánh Dữ liệu Trước / Sau\n(JSON Diff Viewer)" as UC_JsonDiff
+  usecase "Xác thực TOTP 2FA Bắt buộc\ncho Tài khoản Đặc quyền" as UC_Verify2FA
+}
+
+Auditor -- UC_Cockpit
+Auditor -- UC_Inbox
+Auditor -- UC_AuditLogs
+Admin -- UC_Decide
+Admin -- UC_IamMatrix
+Admin -- UC_AclPolicy
+
+UC_IamMatrix -- AuditStore
+UC_AuditLogs -- AuditStore
+
+UC_SlaAlert ..> UC_Cockpit : <<extend>>
+UC_JsonDiff ..> UC_AuditLogs : <<extend>>
+UC_Decide ..> UC_Inbox : <<include>>
+UC_IamMatrix ..> UC_Verify2FA : <<include>>
+UC_AclPolicy ..> UC_Verify2FA : <<include>>
+@enduml

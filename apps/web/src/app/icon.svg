@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" fill="none">
+  <rect width="64" height="64" rx="14" fill="#282781"/>
+  <!-- Bold rounded 'C' + 'G' CodeGym emblem with signature orange slash -->
+  <path d="M27 19H17C13.6863 19 11 21.6863 11 25V39C11 42.3137 13.6863 45 17 45H27" stroke="#FFFFFF" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M51 19H41C37.6863 19 35 21.6863 35 25V39C35 42.3137 37.6863 45 41 45H47C50.3137 45 53 42.3137 53 39V32H44" stroke="#FFFFFF" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M26 45L42 32" stroke="#EA5323" stroke-width="6" stroke-linecap="round"/>
+</svg>

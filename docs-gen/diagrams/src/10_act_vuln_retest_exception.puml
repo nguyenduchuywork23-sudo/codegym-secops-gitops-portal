@@ -1,0 +1,56 @@
+@startuml
+skinparam dpi 220
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam roundcorner 4
+skinparam defaultFontName "DejaVu Sans"
+skinparam defaultFontSize 12
+skinparam linetype ortho
+skinparam packageStyle rectangle
+skinparam classAttributeIconSize 0
+skinparam sequenceMessageAlign center
+skinparam responseMessageBelowArrow true
+skinparam maxMessageSize 180
+
+|CYBER-SEC|
+start
+:Ghi nhận lỗ hổng gắn Repo + Commit SHA,\ntính CVSS v3.1 & đính kèm PoC;
+:Chuyển trạng thái sang OPEN\n& kích hoạt hạn khắc phục SLA;
+
+|ENG-PROD|
+:Phân tích nguyên nhân gốc rễ\ntrên nhánh mã nguồn Gitea;
+if (Khắc phục kịp trong hạn SLA?) then (Vá lỗi mã nguồn)
+  :Commit bản vá lên Gitea & chuyển\nsang READY_FOR_RETEST;
+  |CYBER-SEC|
+  :Kiểm thử lại (Re-test) trên\nCommit SHA bản vá mới;
+  if (Kết quả Re-test đạt?) then (Đạt)
+    :Đóng lỗ hổng (CLOSED)\n& ghi nhật ký AuditLog;
+    stop
+  else (Còn lỗi / Cần xử lý tiếp)
+    :Trả về IN_PROGRESS kèm\nbằng chứng tái hiện;
+    stop
+  endif
+else (Xin ngoại lệ rủi ro)
+  |ENG-PROD|
+  :Nhập giải trình kiểm soát bù trừ\n& gửi yêu cầu VULN_EXCEPTION;
+endif
+
+|Hệ thống Portal & Gitea|
+fork
+  :Khởi tạo ApprovalRequest\n(VULN_EXCEPTION);
+fork again
+  :Gửi cảnh báo phê duyệt đến\nSECURITY_LEAD & EXEC-GRC;
+end fork
+
+|EXEC-GRC|
+:Thẩm định hồ sơ rủi ro 2 cấp\n(SECURITY_LEAD -> EXEC-GRC);
+if (Phê duyệt ngoại lệ 2 cấp?) then (APPROVED)
+  |Hệ thống Portal & Gitea|
+  :Chuyển Vulnerability = RISK_ACCEPTED\n& gỡ khóa Security Gate;
+  stop
+else (REJECTED)
+  |ENG-PROD|
+  :Bắt buộc lập bản vá khẩn cấp\ntheo thời hạn SLA;
+  stop
+endif
+@enduml

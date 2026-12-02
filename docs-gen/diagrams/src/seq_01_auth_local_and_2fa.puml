@@ -1,0 +1,59 @@
+@startuml
+skinparam dpi 220
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam roundcorner 4
+skinparam defaultFontName "DejaVu Sans"
+skinparam defaultFontSize 12
+skinparam packageStyle rectangle
+skinparam classAttributeIconSize 0
+skinparam sequenceMessageAlign center
+skinparam responseMessageBelowArrow true
+skinparam maxMessageSize 140
+skinparam BoxPadding 10
+<style>
+participant {
+  Padding 20
+}
+</style>
+
+autonumber "<b>[00]"
+
+actor "Người dùng Đặc quyền" as User
+boundary "Next.js Web UI" as UI
+control "AuthController & AuthService" as Auth
+entity "Prisma / PostgreSQL" as DB
+database "Redis Cache (:6379)" as Redis
+
+User -> UI : Nhập email, mật khẩu & mã TOTP 6 số
+activate UI
+
+UI -> Auth : POST /api/auth/login (email, password)
+activate Auth
+Auth -> DB : user.findFirst(email) & bcrypt.compare()
+activate DB
+DB --> Auth : User (isActive=true, totpEnabled=true)
+deactivate DB
+Auth -> Redis : SET auth:2fa_challenge:{jti} (TTL 5m)
+activate Redis
+Redis --> Auth : OK
+deactivate Redis
+Auth --> UI : HTTP 200 {requiresTwoFactor, tempToken}
+deactivate Auth
+
+UI -> Auth : POST /api/auth/2fa/verify (tempToken, code)
+activate Auth
+alt TotpService xác thực mã RFC 6238 hợp lệ
+  Auth -> DB : session.create(familyId, refreshTokenHash)
+  activate DB
+  DB --> Auth : Session + RBAC Roles & DeptCodes
+  deactivate DB
+  Auth --> UI : HTTP 200 (accessToken + HttpOnly Cookie)
+else Mã TOTP sai hoặc Challenge đã hết hạn
+  Auth --> UI : HTTP 401 Unauthorized
+end
+deactivate Auth
+
+UI --> User : Mở Workspace Phòng ban hoặc báo lỗi 2FA
+deactivate UI
+@enduml

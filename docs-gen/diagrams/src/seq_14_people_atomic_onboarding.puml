@@ -1,0 +1,59 @@
+@startuml
+skinparam dpi 220
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam roundcorner 4
+skinparam defaultFontName "DejaVu Sans"
+skinparam defaultFontSize 12
+skinparam packageStyle rectangle
+skinparam classAttributeIconSize 0
+skinparam sequenceMessageAlign center
+skinparam responseMessageBelowArrow true
+skinparam maxMessageSize 140
+skinparam BoxPadding 10
+<style>
+participant {
+  Padding 20
+}
+</style>
+
+autonumber "<b>[00]"
+
+actor "Chuyên viên PEOPLE-OPS" as Hr
+boundary "Next.js Web UI" as UI
+control "PeopleCtrl & PeopleService" as People
+entity "Prisma / PostgreSQL" as DB
+database "MinIO (:9000) & Gitea (:3002)" as Infra
+
+Hr -> UI : Chọn ứng viên có Offer APPROVED & nhấn Onboard
+activate UI
+
+UI -> People : POST /api/people/onboarding/:candidateId
+activate People
+People -> DB : findFirst AtsCandidate + AtsOffer(APPROVED)
+activate DB
+DB --> People : Candidate + ApprovedOffer + Dept + Role
+deactivate DB
+
+alt Chưa có Offer APPROVED hoặc Email đã tồn tại
+  People --> UI : HTTP 400 / 409 Error
+else Đủ điều kiện thực thi Onboarding nguyên tử
+  People -> Infra : MinIO uploadBuffer(CV.md, Signed_Offer_NDA.md)
+  activate Infra
+  Infra --> People : StoredFile (resumeFileId, ndaFileId)
+  deactivate Infra
+  People -> DB : $transaction: User+DeptMember+Role+DmsDocs+ACL
+  activate DB
+  DB --> People : User(EMP-2026) + /hr-onboarding (CV, NDA)
+  deactivate DB
+  People -> Infra : Gitea provisionUserAndGrantOrgAccess(deptOrg)
+  activate Infra
+  Infra --> People : GiteaAccount (giteaUsername, orgGranted)
+  deactivate Infra
+  People --> UI : HTTP 201 Created (User + Gitea + DMS Receipt)
+end
+deactivate People
+
+UI --> Hr : Hiển thị biên nhận tài khoản, Gitea & DMS
+deactivate UI
+@enduml
